@@ -1,0 +1,2928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revenue Analytics | EGTC Integrated Analytics</title>
+<script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+<style>
+    :root {
+        --bg: #f4f7f9; --panel: #fff; --panel-alt: #f8f9fa; --panel-sub: #f1f3f5;
+        --border: #e1e4e8; --border-light: #f1f3f5;
+        --text: #333; --text-muted: #6c757d; --text-dim: #adb5bd;
+        --shadow: 0 10px 30px rgba(0,0,0,.1);
+        --accent: #007bff; --accent-dark: #0056b3;
+        --input-bg: #fff;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; overflow: hidden; font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+
+    /* ---------- Login ---------- */
+    #login-overlay { position: fixed; inset: 0; background: var(--bg); display: flex; justify-content: center; align-items: center; z-index: 10000; }
+    .login-box { background: var(--panel); padding: 40px; border-radius: 15px; box-shadow: var(--shadow); text-align: center; border: 1px solid var(--border); }
+    .login-box img { height: 60px; margin-bottom: 20px; }
+    .login-box h2 { margin: 0 0 20px; }
+    .login-box input { padding: 12px; width: 250px; border: 1px solid var(--border); border-radius: 6px; display: block; margin: 0 auto 15px; font-size: 16px; background: var(--input-bg); color: var(--text); }
+    .login-box button { background: var(--accent); color: #fff; border: none; padding: 12px 30px; border-radius: 6px; cursor: pointer; font-weight: bold; width: 100%; }
+    #failMsg { color: #dc3545; font-size: 13px; display: none; margin: 15px 0 0; }
+
+    /* ---------- Shell ---------- */
+    #main-content { display: none; height: 100vh; flex-direction: column; overflow: hidden; }
+    #top-section { padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 18px; flex-wrap: wrap; flex-shrink: 0; }
+    #logo-container img { height: 48px; width: auto; display: block; }
+    .summary-bar { display: flex; gap: 12px; flex: 1; flex-wrap: wrap; align-items: center; }
+    .summary-item { background: var(--panel-alt); padding: 8px 14px; border-radius: 8px; border-left: 4px solid var(--accent); min-width: 130px; position: relative; }
+    .summary-item h4 { margin: 0; font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .4px; }
+    .summary-item p { margin: 3px 0 0; font-size: 17px; font-weight: 700; }
+    .summary-item.revenue-box { min-width: 320px; border-left-color: #1a3a6e; }
+    .summary-item.category-box { border-left-color: #28a745; }
+    .summary-item.brands-box { border-left-color: #17a2b8; }
+    .kpi-copy-btn { position: absolute; top: 6px; right: 7px; background: none; border: none; cursor: pointer; font-size: 12px; color: var(--text-dim); padding: 2px 4px; border-radius: 4px; opacity: 0; transition: opacity .15s; }
+    .summary-item:hover .kpi-copy-btn { opacity: 1; }
+    .kpi-copy-btn:hover { color: var(--accent); background: #e9f3ff; }
+    #sync-status { font-size: 11px; color: #28a745; font-weight: 600; margin-left: auto; }
+    #sync-status.error { color: #dc3545; }
+    .kpi-currency-tag { font-size: 11px; color: var(--accent); font-weight: 700; text-transform: none; letter-spacing: 0; }
+
+    /* ---------- Subfamily ribbon ---------- */
+    #subfamilyRibbon {
+        background: var(--panel);
+        border-bottom: 1px solid var(--border);
+        padding: 6px 20px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        flex-shrink: 0;
+        white-space: nowrap;
+        scrollbar-width: thin;
+    }
+    #subfamilyRibbon::-webkit-scrollbar { height: 6px; }
+    #subfamilyRibbon .sf-ribbon-label {
+        font-size: 10px; font-weight: 700; color: var(--text-dim);
+        text-transform: uppercase; letter-spacing: .4px;
+        flex-shrink: 0; padding-right: 8px;
+        border-right: 1px solid var(--border);
+        white-space: nowrap;
+    }
+    #subfamilyRibbon .sf-chip {
+        display: inline-flex; align-items: baseline; gap: 5px;
+        background: var(--panel-alt); border: 1px solid var(--border);
+        border-radius: 16px; padding: 3px 10px; font-size: 11px;
+        flex-shrink: 0; cursor: pointer; font-family: inherit;
+        transition: background .12s, border-color .12s;
+    }
+    #subfamilyRibbon .sf-chip:hover { background: #e9f3ff; border-color: var(--accent); }
+    #subfamilyRibbon .sf-chip .sf-name { color: var(--text); font-weight: 600; }
+    #subfamilyRibbon .sf-chip .sf-val { color: var(--accent); font-family: monospace; font-weight: 700; }
+    #subfamilyRibbon .sf-chip.active { background: #cfe4ff; border-color: var(--accent); }
+
+    /* ---------- Tabs ---------- */
+    .tab-bar { display: flex; align-items: center; background: var(--panel); padding: 0 20px; border-bottom: 1px solid var(--border); gap: 4px; flex-shrink: 0; }
+    .tab-btn { padding: 13px 22px; border: none; background: none; cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text-muted); border-bottom: 3px solid transparent; transition: .2s; font-family: inherit; }
+    .tab-btn:hover { color: var(--accent); }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab-tools { margin-left: auto; display: flex; align-items: center; gap: 8px; padding: 6px 0; flex-wrap: wrap; }
+    .tab-tools input { padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; width: 190px; font-family: inherit; background: var(--input-bg); color: var(--text); }
+    .chip { font-size: 11px; font-weight: 700; background: var(--panel-sub); color: var(--text-muted); padding: 5px 10px; border-radius: 20px; white-space: nowrap; }
+    .btn-ghost { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background .15s; }
+    .btn-ghost:hover { background: var(--panel-alt); }
+    .tab-content { display: none; flex: 1; min-height: 0; overflow: hidden; }
+    .tab-content.active { display: flex; flex-direction: column; }
+    .tab-inner { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 20px; overflow: hidden; gap: 12px; }
+    .explorer { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 20px; gap: 12px; overflow: hidden; }
+
+    /* ---------- Saved views dropdown ---------- */
+    .views-dropdown { position: relative; }
+    #viewsMenu { position: absolute; top: calc(100% + 4px); right: 0; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); min-width: 240px; z-index: 500; padding: 6px; }
+    #viewsMenu.hidden { display: none; }
+    .view-item { padding: 7px 10px; font-size: 12px; cursor: pointer; border-radius: 5px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .view-item:hover { background: var(--panel-alt); }
+    .view-item .view-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .view-item .view-del { color: var(--text-dim); font-size: 14px; padding: 0 4px; }
+    .view-item .view-del:hover { color: #dc3545; }
+    #viewsMenu .menu-divider { height: 1px; background: var(--border); margin: 5px 0; }
+    #viewsMenu .menu-action { padding: 7px 10px; font-size: 12px; cursor: pointer; border-radius: 5px; color: var(--accent); font-weight: 600; }
+    #viewsMenu .menu-action:hover { background: var(--panel-alt); }
+    #viewsMenu .empty-note { padding: 8px 10px; font-size: 11px; color: var(--text-dim); font-style: italic; }
+
+    /* ---------- Cross-filter bar ---------- */
+    #crossFilterBar { background: #fff3cd; border: 1px solid #ffc107; padding: 8px 14px; border-radius: 8px; display: flex; align-items: center; gap: 10px; font-size: 12px; color: #7a5c00; flex-shrink: 0; flex-wrap: wrap; }
+    #crossFilterBar.hidden { display: none; }
+    .cf-chip { display: inline-flex; align-items: center; gap: 5px; background: #fff; border: 1.5px solid #ffc107; border-radius: 20px; padding: 3px 10px; font-size: 11px; font-weight: 600; color: #5c4400; white-space: nowrap; }
+    .cf-chip-x { cursor: pointer; font-size: 13px; color: #c69500; line-height: 1; background: none; border: none; padding: 0 2px; }
+    .cf-chip-x:hover { color: #dc3545; }
+
+    /* ---------- Row-cap warning ---------- */
+    #rowCapBanner { background: #fff3cd; border: 1px solid #ffc107; color: #7a5c00; font-size: 11px; font-weight: 600; padding: 6px 14px; border-radius: 6px; display: none; flex-shrink: 0; }
+
+    /* ---------- Chart grid (fluid) ---------- */
+    .chart-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+        gap: 18px;
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+    }
+    .widget-card {
+        background: var(--panel);
+        padding: 15px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-height: 0;
+        min-width: 0;
+        overflow: hidden;
+        position: relative;
+    }
+    .widget-card h3 { margin: 0 0 8px; font-size: 13px; color: var(--text-muted); border-bottom: 2px solid var(--border-light); padding-bottom: 8px; flex-shrink: 0; }
+    .card-cf-badge { position: absolute; top: 10px; right: 42px; background: #ff6b35; color: #fff; font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 20px; cursor: pointer; display: none; z-index: 5; border: none; font-family: inherit; }
+    .card-cf-badge:hover { background: #dc3545; }
+    .chart-container { position: relative; flex: 1; min-height: 180px; width: 100%; }
+    .chart-container-scrollable, .chart-container-scrollable-sm {
+        position: relative;
+        flex: 1;
+        min-height: 180px;
+        width: 100%;
+        overflow-y: auto;
+        overflow-x: hidden;
+        border: 1px solid var(--border-light);
+        border-radius: 6px;
+    }
+    .chart-container-scrollable canvas, .chart-container-scrollable-sm canvas { display: block; }
+    .chart-inner-scroll { position: relative; width: 100%; }
+    .hidden { display: none !important; }
+
+    /* ---------- Focus mode ---------- */
+    .card-focus-btn {
+        position: absolute; top: 10px; right: 10px;
+        background: var(--panel); border: 1px solid var(--border); color: var(--text-muted);
+        width: 24px; height: 24px; border-radius: 4px; font-size: 12px;
+        cursor: pointer; display: flex; align-items: center; justify-content: center;
+        z-index: 6; opacity: 0; transition: opacity .15s, background .15s;
+        font-family: inherit; padding: 0;
+    }
+    .widget-card:hover .card-focus-btn,
+    .profit-card:hover .card-focus-btn,
+    .widget-card.focused .card-focus-btn,
+    .profit-card.focused .card-focus-btn { opacity: 1; }
+    .card-focus-btn:hover { background: var(--panel-alt); color: var(--accent); }
+    #focusOverlay {
+        position: fixed; inset: 0; background: rgba(0,0,0,.45);
+        z-index: 8998; display: none;
+    }
+    #focusOverlay.active { display: block; }
+    .widget-card.focused, .profit-card.focused {
+        position: fixed !important;
+        top: 20px !important; left: 20px !important; right: 20px !important; bottom: 20px !important;
+        width: auto !important; height: auto !important; max-height: none !important;
+        z-index: 8999;
+        box-shadow: 0 20px 60px rgba(0,0,0,.4);
+        overflow: auto;
+        padding: 18px 20px;
+        background: var(--panel) !important;
+    }
+    .widget-card.focused .chart-container-scrollable,
+    .widget-card.focused .chart-container-scrollable-sm,
+    .widget-card.focused .chart-container { height: calc(100vh - 140px) !important; flex: none; }
+    .widget-card.focused #pieContainer { flex: 0 0 auto !important; height: 45vh !important; }
+    .widget-card.focused .card-focus-btn { background: #dc3545; color: #fff; border-color: #dc3545; }
+
+    /* Embedded What-If table card */
+    .widget-card.whatif-table-embed {
+        padding: 10px;
+        background: var(--panel-alt) !important;
+        border: 1px dashed var(--border);
+        border-radius: 8px;
+        margin-top: 14px;
+        height: auto;
+        min-height: 0;
+    }
+    .widget-card.whatif-table-embed.focused {
+        background: var(--panel) !important;
+        border-style: solid;
+        margin-top: 0;
+        padding: 18px 20px !important;
+    }
+    .widget-card.whatif-table-embed.focused #whatIfTableWrap { max-height: calc(100vh - 180px) !important; }
+
+    /* ---------- ABC classification ---------- */
+    .abc-badge {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 14px; height: 14px; border-radius: 3px;
+        font-size: 9px; font-weight: 800; line-height: 1;
+        margin-right: 4px; flex-shrink: 0;
+        color: #fff; font-family: 'Segoe UI', sans-serif;
+        vertical-align: middle;
+    }
+    .abc-A { background: #28a745; }
+    .abc-B { background: #fd7e14; }
+    .abc-C { background: #adb5bd; }
+
+    /* ---------- Trend card ---------- */
+    #tsCard { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 15px; flex-shrink: 0; height: 210px; display: flex; flex-direction: column; position: relative; }
+    #tsCard.hidden { display: none; }
+    .ts-header { display: flex; align-items: center; gap: 10px; flex-shrink: 0; margin-bottom: 8px; flex-wrap: wrap; }
+    .ts-header h3 { margin: 0; flex: 1; font-size: 13px; color: var(--text-muted); }
+    .ts-header label { font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 4px; }
+    .ts-header input[type="date"] { padding: 4px 6px; border: 1px solid var(--border); border-radius: 5px; font-size: 11px; font-family: inherit; background: var(--input-bg); color: var(--text); }
+
+    /* ---------- Brand toggle ---------- */
+    .brand-toggle { display: flex; gap: 4px; margin-bottom: 6px; flex-shrink: 0; }
+    .brand-toggle button { padding: 3px 10px; font-size: 11px; font-weight: 600; border-radius: 4px; border: 1px solid var(--border); background: var(--panel); cursor: pointer; font-family: inherit; color: var(--text-muted); }
+    .brand-toggle button.active { background: #28a745; color: #fff; border-color: #28a745; }
+
+    /* ---------- Table ---------- */
+    .table-wrap { flex: 1; min-height: 0; overflow: auto; background: var(--panel); border-radius: 12px; border: 1px solid var(--border); }
+    table { border-collapse: separate; border-spacing: 0; width: 100%; text-align: left; }
+    thead tr:first-child th { position: sticky; top: 0; z-index: 30; height: 38px; padding: 0 10px; background: var(--accent); color: #fff; font-size: 12px; white-space: nowrap; cursor: pointer; user-select: none; border-bottom: 2px solid var(--accent-dark); }
+    thead tr:first-child th .sort-ind { font-size: 9px; opacity: .55; margin-left: 4px; }
+    thead tr.filter-row th { position: sticky; top: 38px; z-index: 29; background: var(--panel-alt); padding: 4px 5px; border-bottom: 1px solid var(--border); }
+    thead tr.filter-row input, thead tr.filter-row select { width: 100%; min-width: 85px; padding: 4px 6px; font-size: 11px; border: 1px solid var(--border); border-radius: 4px; background: var(--input-bg); font-family: inherit; color: var(--text); }
+    tbody td { border-bottom: 1px solid var(--border-light); padding: 9px 10px; font-size: 12px; white-space: nowrap; color: var(--text); }
+    tbody tr:hover { background: var(--panel-alt); }
+    .num-cell { font-family: monospace; font-weight: 600; text-align: right; }
+    .mini-table thead th { position: sticky; top: 0; z-index: 10; background: var(--accent); color: #fff; border-bottom: 2px solid var(--accent-dark); box-shadow: 0 2px 4px rgba(0,0,0,.1); font-size: 11px; padding: 6px 8px; }
+    .btn-primary { background: var(--accent); color: #fff; border: none; padding: 9px 16px; border-radius: 6px; font-weight: 700; font-size: 12px; cursor: pointer; font-family: inherit; }
+    .btn-success { background: #28a745; color: #fff; border: none; padding: 9px 16px; border-radius: 6px; font-weight: 700; font-size: 12px; cursor: pointer; font-family: inherit; }
+    .pct-bar { display: inline-block; width: 55px; height: 7px; background: var(--panel-sub); border-radius: 4px; overflow: hidden; vertical-align: middle; margin-right: 3px; }
+    .pct-bar span { display: block; height: 100%; background: var(--accent); }
+    .mini-table tbody td { white-space: nowrap; font-size: 11px; padding: 7px 8px; border-bottom: 1px solid var(--border-light); color: var(--text); }
+    .mini-table tbody td:first-child { font-weight: 600; }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+
+    /* ---------- Profitability tab ---------- */
+    .profit-card { background: var(--panel); padding: 15px; border-radius: 12px; border: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; position: relative; min-width: 0; }
+    .profit-card h3 { margin: 0 0 10px; font-size: 13px; color: var(--text-muted); border-bottom: 2px solid var(--border-light); padding-bottom: 8px; flex-shrink: 0; }
+    .cat-rev-col { flex: 1; min-width: 0; border-right: 1px solid var(--border-light); padding: 0 6px; }
+    .cat-rev-col:last-child { border-right: none; }
+    .cat-rev-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--border-light); gap: 6px; }
+    .cat-rev-row:last-child { border-bottom: none; }
+    .cat-rev-name { font-size: 11px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+    .cat-rev-val { font-size: 11px; font-weight: 700; font-family: monospace; color: var(--accent); white-space: nowrap; }
+    .cat-rev-bar { height: 4px; border-radius: 2px; background: var(--accent); margin-top: 2px; transition: width .3s; }
+    .cat-col-header { font-size: 10px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: .4px; padding: 0 0 6px; border-bottom: 2px solid var(--border); margin-bottom: 4px; }
+
+    .profit-cat-row { flex: 1; min-width: 0; padding: 5px 6px; border-radius: 6px; cursor: pointer; transition: background .15s; border: 1.5px solid transparent; margin-bottom: 2px; }
+    .profit-cat-row:hover { background: var(--panel-alt); }
+    .profit-cat-row.selected { background: rgba(255,193,7,.18); border-color: #ffc107; }
+    .profit-brand-row { cursor: pointer; transition: background .12s; }
+    .profit-brand-row:hover { background: var(--panel-alt) !important; }
+    .profit-brand-row.selected { background: rgba(255,107,53,.12) !important; }
+    .profit-filter-hint { font-size: 10px; color: var(--text-dim); font-style: italic; padding: 4px 0 8px; flex-shrink: 0; }
+
+    /* ---------- What-If ---------- */
+    .whatif-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; padding: 8px 0; font-size: 13px; border-bottom: 1px solid var(--border-light); }
+    .whatif-row:last-child { border-bottom: none; }
+    .whatif-label { color: var(--text-muted); }
+    .whatif-val { font-family: monospace; font-weight: 700; text-align: right; color: var(--text); }
+    .whatif-slider { width: 100%; margin-top: 6px; }
+    .delta-up { color: #28a745; } .delta-dn { color: #dc3545; }
+
+    /* What-if mode toggle */
+    .whatif-mode-toggle { display: flex; gap: 4px; }
+    .whatif-mode-toggle button {
+        flex: 1; padding: 7px 10px; font-size: 11px; font-weight: 600;
+        border-radius: 5px; border: 1px solid var(--border);
+        background: var(--panel); cursor: pointer; font-family: inherit;
+        color: var(--text-muted); transition: all .12s;
+        line-height: 1.3;
+    }
+    .whatif-mode-toggle button:hover:not(.active) { background: var(--panel-alt); }
+    .whatif-mode-toggle button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    /* What-if layout */
+    .whatif-layout { display: grid; grid-template-columns: 0.6fr 0.729fr 1.321fr; gap: 16px; flex: 1; min-height: 0; width: 100%; }
+    @media (max-width: 1300px) { .whatif-layout { grid-template-columns: 1fr; flex: none; } }
+    .whatif-cards { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-top: 6px; }
+    .whatif-brand-card { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--panel-alt); cursor: pointer; transition: border-color .12s, background .12s; flex-shrink: 0; position: relative; }
+    .whatif-brand-card:hover { border-color: var(--accent); }
+    .whatif-brand-card.selected { border-color: #6f42c1; background: rgba(111,66,193,.08); }
+    .whatif-brand-name { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+    .whatif-brand-name .bn-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+    .brand-margin { font-family: monospace; font-weight: 700; font-size: 11px; white-space: nowrap; }
+    .brand-margin.positive { color: #28a745; }
+    .brand-margin.negative { color: #dc3545; }
+
+    /* Quadrant tag */
+    .whatif-quad-tag {
+        display: inline-block; font-size: 9px; font-weight: 700;
+        padding: 1px 6px; border-radius: 3px; margin-bottom: 5px;
+        border: 1px solid var(--border); background: var(--panel);
+        cursor: pointer; font-family: inherit; line-height: 1.4;
+        transition: filter .12s, transform .12s;
+    }
+    .whatif-quad-tag:hover { filter: brightness(0.94); }
+    .whatif-quad-tag.quad-stars  { color: #28a745; border-color: #28a74580; background: #28a74512; }
+    .whatif-quad-tag.quad-growth { color: #fd7e14; border-color: #fd7e1480; background: #fd7e1412; }
+    .whatif-quad-tag.quad-risk   { color: #dc3545; border-color: #dc354580; background: #dc354512; }
+    .whatif-quad-tag.quad-review { color: #6c757d; border-color: #6c757d80; background: #6c757d12; }
+
+    /* Profit-class tag (brand card) */
+    .pclass-tag {
+        display: inline-block; font-size: 9px; font-weight: 700;
+        padding: 1px 6px; border-radius: 3px;
+        border: 1px solid var(--border); background: var(--panel);
+        cursor: pointer; font-family: inherit; line-height: 1.4;
+        transition: filter .12s;
+    }
+    .pclass-tag:hover { filter: brightness(0.94); }
+    .pclass-tag.pclass-tag-A { color: #28a745; border-color: #28a74580; background: #28a74512; }
+    .pclass-tag.pclass-tag-B { color: #20c997; border-color: #20c99780; background: #20c99712; }
+    .pclass-tag.pclass-tag-C { color: #fd7e14; border-color: #fd7e1480; background: #fd7e1412; }
+    .pclass-tag.pclass-tag-D { color: #dc3545; border-color: #dc354580; background: #dc354512; }
+    .pclass-tag.pclass-tag-E { color: #8b0000; border-color: #8b000080; background: #8b000012; }
+
+    .whatif-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; font-size: 10px; }
+    .whatif-metric { display: flex; justify-content: space-between; gap: 6px; }
+    .whatif-metric .lbl { color: var(--text-dim); }
+    .whatif-metric .val { font-family: monospace; font-weight: 700; color: var(--text); }
+    .whatif-metric .val.positive { color: #28a745; }
+    .whatif-metric .val.negative { color: #dc3545; }
+    .whatif-metric.full { grid-column: 1 / -1; border-top: 1px dashed var(--border-light); padding-top: 3px; margin-top: 2px; }
+    .whatif-group-label { font-size: 11px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .4px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .whatif-combo { width: 100%; border: 1px solid var(--border); border-radius: 6px; font-size: 11px; font-family: inherit; background: var(--input-bg); color: var(--text); padding: 2px; }
+    .whatif-combo option { padding: 3px 6px; }
+    .whatif-clear-btn { background: none; border: none; color: var(--accent); font-size: 10px; font-weight: 700; cursor: pointer; padding: 0 4px; font-family: inherit; text-transform: none; letter-spacing: 0; }
+    .whatif-clear-btn:hover { text-decoration: underline; }
+    .margin-input-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+    .margin-input-row input[type="number"] {
+        width: 78px; padding: 4px 8px; font-size: 13px; font-weight: 700;
+        border: 1px solid var(--border); border-radius: 5px;
+        background: var(--input-bg); color: var(--accent);
+        font-family: monospace; text-align: right;
+    }
+
+    /* What-if snapshot header + quadrant filter legend */
+    .whatif-snapshot-header {
+        display: flex; flex-direction: column; gap: 6px; align-items: stretch;
+        border-bottom: 2px solid var(--border-light); padding-bottom: 8px; margin-bottom: 6px; flex-shrink: 0;
+    }
+    .whatif-snapshot-header h3 { margin: 0; border: none; padding: 0; font-size: 13px; color: var(--text-muted); }
+
+    .quad-legend { display: flex; flex-wrap: wrap; gap: 3px; }
+    .quad-legend .ql {
+        font-size: 9px; font-weight: 700; padding: 2px 6px;
+        border-radius: 4px; border: 1px solid var(--border);
+        background: var(--panel); cursor: pointer; font-family: inherit;
+        white-space: nowrap; line-height: 1.4;
+        transition: background .12s, color .12s, border-color .12s;
+    }
+    .quad-legend .ql:hover { background: var(--panel-alt); }
+    .quad-legend .ql-stars  { color: #28a745; }
+    .quad-legend .ql-growth { color: #fd7e14; }
+    .quad-legend .ql-risk   { color: #dc3545; }
+    .quad-legend .ql-review { color: #6c757d; }
+    .quad-legend .ql-all    { color: var(--accent); }
+    .quad-legend .ql-stars.active  { background: #28a745; color: #fff; border-color: #28a745; }
+    .quad-legend .ql-growth.active { background: #fd7e14; color: #fff; border-color: #fd7e14; }
+    .quad-legend .ql-risk.active   { background: #dc3545; color: #fff; border-color: #dc3545; }
+    .quad-legend .ql-review.active { background: #6c757d; color: #fff; border-color: #6c757d; }
+    .quad-legend .ql-all.active    { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    /* ---------- What-if: profit classification ABCDE ---------- */
+    .pclass-badge {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-width: 14px; height: 14px; padding: 0 4px;
+        border-radius: 3px; font-size: 9px; font-weight: 800; line-height: 1;
+        color: #fff; font-family: 'Segoe UI', sans-serif;
+        vertical-align: middle; margin-left: 4px;
+    }
+    .pclass-A { background: #28a745; }
+    .pclass-B { background: #20c997; }
+    .pclass-C { background: #fd7e14; }
+    .pclass-D { background: #dc3545; }
+    .pclass-E { background: #8b0000; }
+
+    .quad-legend .ql-pcA { color: #28a745; }
+    .quad-legend .ql-pcB { color: #20c997; }
+    .quad-legend .ql-pcC { color: #fd7e14; }
+    .quad-legend .ql-pcD { color: #dc3545; }
+    .quad-legend .ql-pcE { color: #8b0000; }
+    .quad-legend .ql-pcA.active { background:#28a745; color:#fff; border-color:#28a745; }
+    .quad-legend .ql-pcB.active { background:#20c997; color:#fff; border-color:#20c997; }
+    .quad-legend .ql-pcC.active { background:#fd7e14; color:#fff; border-color:#fd7e14; }
+    .quad-legend .ql-pcD.active { background:#dc3545; color:#fff; border-color:#dc3545; }
+    .quad-legend .ql-pcE.active { background:#8b0000; color:#fff; border-color:#8b0000; }
+
+    /* ---------- What-if: description-level tables ---------- */
+    .cogs-table thead th { background: #6c757d; border-bottom-color: #495057; }
+    .cogs-table tbody tr:hover { background: rgba(111,66,193,.06); }
+    .lock-icon { font-size: 10px; margin-right: 4px; opacity: 0.75; }
+
+    /* ---------- Profitability: dimension grid ---------- */
+    #catRevenueGrid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 0 8px;
+        align-content: start;
+    }
+    #catRevenueGrid .cat-rev-col { border-right: 1px solid var(--border-light); padding: 0 4px; min-width: 0; }
+    #catRevenueGrid .cat-rev-col:nth-child(5n) { border-right: none; }
+
+    .cat-col-header {
+        display: flex; align-items: center; justify-content: space-between; gap: 6px;
+        font-size: 10px; font-weight: 700; color: var(--text-dim);
+        text-transform: uppercase; letter-spacing: .3px;
+        padding: 0 0 4px; border-bottom: 1.5px solid var(--border); margin-bottom: 3px;
+        position: sticky; top: 0; background: var(--panel); z-index: 2;
+    }
+    .cat-col-header .cat-col-rev { color: #1a3a6e; }
+
+    #catRevenueGrid .profit-cat-row { padding: 1px 3px; margin-bottom: 1px; border-radius: 5px; }
+    .cat-mini-line { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
+    .cat-mini-name { font-size: 10px; line-height: 12px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+    .cat-mini-val { font-size: 10px; line-height: 12px; font-weight: 700; font-family: monospace; color: var(--accent); white-space: nowrap; }
+    .cat-mini-barline { display: flex; align-items: center; gap: 4px; height: 8px; }
+    .cat-mini-bar { flex: 1; height: 2px; background: var(--panel-sub); border-radius: 2px; overflow: hidden; }
+    .cat-mini-bar span { display: block; height: 100%; background: var(--accent); }
+    .cat-mini-margin { font-size: 8px; font-weight: 700; line-height: 1; }
+
+    .profit-toggle-group { display: flex; gap: 3px; }
+    .profit-toggle-group button { padding: 3px 9px; font-size: 11px; font-weight: 600; border-radius: 4px; border: 1px solid var(--border); background: var(--panel); cursor: pointer; font-family: inherit; color: var(--text-muted); white-space: nowrap; }
+    .profit-toggle-group button:hover:not(:disabled) { background: var(--panel-alt); }
+    .profit-toggle-group button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .profit-toggle-group button:disabled { opacity: .4; cursor: not-allowed; }
+    .profit-toggle-group.rank button.active { background: #28a745; border-color: #28a745; }
+
+    .profit-sub-bar { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 0 8px; flex-shrink: 0; max-height: 82px; overflow-y: auto; border-bottom: 1px solid var(--border-light); margin-bottom: 6px; }
+    .profit-sub-bar-label { font-size: 10px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: .3px; align-self: center; margin-right: 4px; white-space: nowrap; }
+    .profit-sub-btn { padding: 3px 9px; font-size: 11px; font-weight: 600; border-radius: 14px; border: 1px solid var(--border); background: var(--panel); cursor: pointer; font-family: inherit; color: var(--text-muted); white-space: nowrap; transition: all .12s; line-height: 1.4; }
+    .profit-sub-btn:hover { background: var(--panel-alt); color: var(--text); }
+    .profit-sub-btn.active { background: #6f42c1; color: #fff; border-color: #6f42c1; }
+
+    .profit-right-col { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: hidden; }
+    .profit-right-col > .profit-card { flex: 1 1 0; min-height: 0; }
+
+    /* ---------- Toast ---------- */
+    #toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: #333; color: #fff; padding: 9px 20px; border-radius: 8px; font-size: 13px; font-weight: 600; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 99999; }
+    #toast.show { opacity: 1; }
+
+    /* ---------- A11y focus ---------- */
+    button, select, input { outline: none; }
+    button:focus-visible, select:focus-visible, input:focus-visible,
+    [tabindex="0"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+    /* ---------- Hint bar ---------- */
+    #shortcutHint { font-size: 10px; color: var(--text-dim); padding: 0 20px 4px; }
+    #shortcutHint kbd { background: var(--panel-alt); padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border); font-family: inherit; font-size: 10px; }
+
+    /* =================================================================
+       RESPONSIVE
+    ================================================================= */
+    @media (max-width: 1100px) {
+        .tab-inner { overflow-y: auto; }
+        .chart-grid { display: flex; flex-direction: column; gap: 14px; flex: none; overflow: visible; }
+        .widget-card { height: auto; min-height: 0; flex: none; }
+        .chart-container-scrollable, .chart-container-scrollable-sm { flex: none; height: 60vh; min-height: 320px; max-height: 560px; }
+        .chart-container { flex: none; height: 40vh; min-height: 220px; }
+        #pieContainer { flex: 0 0 auto !important; height: 280px !important; }
+    }
+
+    @media (max-width: 700px) {
+        #top-section { padding: 8px 12px; gap: 10px; }
+        .tab-bar { padding: 0 10px; overflow-x: auto; }
+        .tab-btn { padding: 11px 14px; font-size: 12px; }
+        .tab-tools { flex-wrap: wrap; gap: 6px; }
+        .tab-tools input { width: 140px; }
+        .tab-inner { padding: 12px; gap: 10px; }
+        .summary-item.revenue-box { min-width: 220px; }
+        .summary-item p { font-size: 15px; }
+    }
+</style>
+</head>
+<body>
+
+<!-- Focus mode overlay -->
+<div id="focusOverlay" onclick="exitFocus()"></div>
+
+<!-- ============ LOGIN ============ -->
+<div id="login-overlay">
+    <div class="login-box">
+        <img src="https://raw.githubusercontent.com/abbasg2005/Logo/main/Egtc.jpg" alt="EGTC">
+        <h2>Revenue Analytics Access</h2>
+        <input type="password" id="passInput" placeholder="Password" autofocus onkeypress="if(event.key==='Enter') checkPass()">
+        <button onclick="checkPass()">Unlock Dashboard</button>
+        <p id="failMsg">Access Denied: Incorrect Password</p>
+    </div>
+</div>
+
+<!-- ============ MAIN ============ -->
+<div id="main-content">
+
+    <div id="top-section">
+        <div id="logo-container"><img src="https://raw.githubusercontent.com/abbasg2005/Logo/main/Egtc.jpg" alt="EGTC"></div>
+        <div class="summary-bar">
+            <div class="summary-item revenue-box">
+                <h4>Alimentation Total Revenue <span id="kpiCurrencyLabel" class="kpi-currency-tag">(XAF)</span></h4>
+                <p id="kpiTotal">0.00</p>
+                <button class="kpi-copy-btn" title="Copy value" onclick="copyKPI('kpiTotal')">⎘</button>
+            </div>
+            <div class="summary-item category-box">
+                <h4 id="kpiCatLabel">Categories</h4>
+                <p id="kpiCats">0</p>
+                <button class="kpi-copy-btn" title="Copy value" onclick="copyKPI('kpiCats')">⎘</button>
+            </div>
+            <div class="summary-item brands-box">
+                <h4>Total Active Brands</h4>
+                <p id="kpiBrands">0</p>
+                <button class="kpi-copy-btn" title="Copy value" onclick="copyKPI('kpiBrands')">⎘</button>
+            </div>
+        </div>
+        <div id="sync-status">Last Sync: —</div>
+    </div>
+
+    <!-- ===== Fixed ribbon: revenue by sub family ===== -->
+    <div id="subfamilyRibbon">
+        <span class="sf-ribbon-label">Revenue by Sub Family</span>
+        <div id="subfamilyRibbonChips" style="display:flex;gap:6px;align-items:center;"></div>
+    </div>
+
+    <div class="tab-bar">
+        <button class="tab-btn active" data-tab="overviewTab" onclick="openTab(event,'overviewTab')">Revenue Overview</button>
+        <button class="tab-btn" data-tab="dataTab" onclick="openTab(event,'dataTab')">Data Explorer</button>
+        <button class="tab-btn" data-tab="profitTab" onclick="openTab(event,'profitTab')">Profitability</button>
+        <button class="tab-btn" data-tab="whatIfTab" onclick="openTab(event,'whatIfTab')">What-If Simulator</button>
+        <div class="tab-tools">
+            <div style="display:flex;align-items:center;gap:6px;background:var(--panel-alt);padding:3px 8px;border:1px solid var(--border);border-radius:6px;">
+                <span style="font-size:11px;font-weight:700;color:var(--text-muted);">Currency:</span>
+                <select id="globalCurrencySelect" onchange="changeCurrency(this.value)" style="padding:3px 6px;border:1px solid var(--border);border-radius:4px;font-size:12px;background:var(--input-bg);color:var(--text);font-family:inherit;">
+                    <option value="XAF">Franc CFA (XAF)</option>
+                    <option value="EUR">Euro (€)</option>
+                    <option value="USD">US Dollar ($)</option>
+                </select>
+            </div>
+            <input type="text" id="globalSearch" placeholder="Search all data… (press /)">
+            <span class="chip" id="filterChip">0 / 0 rows</span>
+            <div class="views-dropdown">
+                <button class="btn-ghost" onclick="toggleViewsMenu(event)" title="Saved views">⭐ Views ▾</button>
+                <div id="viewsMenu" class="hidden"></div>
+            </div>
+            <button class="btn-ghost" onclick="clearAllFilters()">Clear Filters</button>
+        </div>
+    </div>
+    <div id="shortcutHint">Shortcuts: <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> tabs · <kbd>/</kbd> search · <kbd>Esc</kbd> clear / exit focus · <kbd>Ctrl+E</kbd> export · <kbd>Ctrl+S</kbd> save view · Hover a card → <kbd>⛶</kbd> to focus</div>
+
+    <!-- ---------- TAB 1 : OVERVIEW ---------- -->
+    <div id="overviewTab" class="tab-content active">
+        <div class="tab-inner">
+            <div id="crossFilterBar" class="hidden">
+                <span>🔍 Active filters:</span>
+                <div id="cfChips" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+                <span style="color:#9c7a00;font-size:10px;margin-left:4px;">(Ctrl/Cmd+Click for multi-select)</span>
+                <button class="btn-ghost" onclick="clearCrossFilter()" style="margin-left:auto;">Clear All</button>
+            </div>
+
+            <div id="tsCard" class="hidden">
+                <button class="card-focus-btn" onclick="focusCard(this)" title="Focus">⛶</button>
+                <div class="ts-header">
+                    <h3>📈 Revenue Trend</h3>
+                    <label>From <input type="date" id="dateFrom" onchange="setDateRange()"></label>
+                    <label>To <input type="date" id="dateTo" onchange="setDateRange()"></label>
+                    <button class="btn-ghost" onclick="clearDateRange()">Clear</button>
+                    <label><input type="checkbox" id="forecastToggle" onchange="updateCharts(lastVisible)"> Forecast (3m)</label>
+                </div>
+                <div class="chart-container"><canvas id="chartTS"></canvas></div>
+            </div>
+
+            <div class="chart-grid">
+                <div class="widget-card">
+                    <button class="card-focus-btn" onclick="focusCard(this)" title="Focus">⛶</button>
+                    <div class="card-cf-badge" id="badge-bar" onclick="clearSourceCrossFilter('bar')">✕ Filter</div>
+                    <h3 id="barTitle">Alimentation Total Revenue by Category</h3>
+                    <div class="chart-container-scrollable" id="barChartContainer">
+                        <div class="chart-inner-scroll" id="barChartInner">
+                            <canvas id="chartBar"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="widget-card">
+                    <button class="card-focus-btn" onclick="focusCard(this)" title="Focus">⛶</button>
+                    <div class="card-cf-badge" id="badge-pie" onclick="clearSourceCrossFilter('pie')">✕ Filter</div>
+                    <h3 id="pieTitle">Revenue Share</h3>
+                    <div class="chart-container" id="pieContainer" style="flex:0 0 235px;min-height:200px;">
+                        <canvas id="chartPie"></canvas>
+                    </div>
+                    <h3 id="categoryBrandTitle" style="margin-top:12px;flex-shrink:0;">Category Revenue &amp; Active Brands</h3>
+                    <div style="flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;border-radius:6px;border:1px solid var(--border-light);">
+                        <table id="categoryBrandTable" class="mini-table"></table>
+                    </div>
+                </div>
+                <div class="widget-card">
+                    <button class="card-focus-btn" onclick="focusCard(this)" title="Focus">⛶</button>
+                    <div class="card-cf-badge" id="badge-top" onclick="clearSourceCrossFilter('top')">✕ Filter</div>
+                    <h3 id="topTitle">Total Revenue by Brands</h3>
+                    <div class="brand-toggle">
+                        <button id="btnAll" class="active" onclick="setBrandView('all')">All</button>
+                        <button id="btnTop5"  onclick="setBrandView('top5')">Top 5</button>
+                        <button id="btnBot5"  onclick="setBrandView('bot5')">Bottom 5</button>
+                    </div>
+                    <div class="chart-container-scrollable-sm" id="topChartContainer">
+                        <div class="chart-inner-scroll" id="topChartInner">
+                            <canvas id="chartTop"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ---------- TAB 2 : DATA EXPLORER ---------- -->
+    <div id="dataTab" class="tab-content">
+        <div class="explorer">
+            <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+                <button class="btn-success" onclick="syncAllData()">Sync Data</button>
+                <button class="btn-primary" onclick="exportFiltered()">Export Filtered</button>
+                <span style="font-size:11px;color:var(--text-dim);">Tip: numeric filters accept &gt;1000, &lt;500, &gt;=250, =750</span>
+                <div id="rowCapBanner">⚠ Showing 500 of <span id="rowCapTotal">0</span> rows — export for full data</div>
+            </div>
+            <div class="table-wrap">
+                <table id="dataTable"></table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ---------- TAB 3 : PROFITABILITY ---------- -->
+    <div id="profitTab" class="tab-content">
+        <div class="tab-inner" style="gap:12px;">
+            <div id="profitFilterBar" class="hidden" style="background:#fff3cd;border:1px solid #ffc107;padding:8px 14px;border-radius:8px;display:flex;align-items:center;gap:10px;font-size:12px;color:#7a5c00;flex-shrink:0;flex-wrap:wrap;">
+                <span>🔍 Profitability filter:</span>
+                <div id="profitCfChips" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+                <span style="color:#9c7a00;font-size:10px;margin-left:4px;">(Ctrl/Cmd+Click for multi-select)</span>
+                <button class="btn-ghost" onclick="clearProfitFilter()" style="margin-left:auto;">Clear</button>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:14px;flex:1;min-height:0;overflow:hidden;">
+                <div class="profit-card" style="min-height:0;">
+                    <button class="card-focus-btn" onclick="focusCard(this)" title="Focus">⛶</button>
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:2px solid var(--border-light);padding-bottom:6px;margin-bottom:6px;flex-shrink:0;">
+                        <h3 id="profitRevTitle" style="margin:0;border:none;padding:0;">Category Revenue Summary <span id="profitCurrLabel" style="font-size:10px;color:var(--text-dim);font-weight:400;"></span></h3>
+                        <div class="profit-toggle-group rank" id="profitRankGroup" style="margin-left:auto;">
+                            <button id="pRankAll" class="active" onclick="setProfitRank('all')">All</button>
+                            <button id="pRankTop5" onclick="setProfitRank('top5')">Top 5</button>
+                            <button id="pRankBot5" onclick="setProfitRank('bot5')">Bottom 5</button>
+                        </div>
+                    </div>
+                    <div class="profit-sub-bar" id="profitSubBar"></div>
+                    <div class="profit-filter-hint" id="profitFilterHint" style="padding:0 0 6px;">Click a category to filter brand tables · <span class="abc-badge abc-A">A</span> 80% revenue · <span class="abc-badge abc-B">B</span> 15% · <span class="abc-badge abc-C">C</span> 5%</div>
+                    <div id="catRevenueGrid" style="flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;"></div>
+                </div>
+
+                <div class="profit-card" style="min-height:0;">
+                    <button class="card-focus-btn" onclick="focusCard(this)" title="Focus">⛶</button>
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:2px solid var(--border-light);padding-bottom:6px;margin-bottom:6px;flex-shrink:0;">
+                        <h3 style="margin:0;border:none;padding:0;">🏆 Brands by Gross Profit <span style="font-size:10px;color:var(--text-dim);font-weight:400;">(all brands · click to filter)</span></h3>
+                        <div class="profit-toggle-group rank" id="brandSortGroup" style="margin-left:auto;">
+                            <button id="bSortRev" onclick="setBrandSort('rev')" title="Highest revenue first">Revenue</button>
+                            <button id="bSortProfit" onclick="setBrandSort('profit')" title="Highest absolute gross profit first">Profit</button>
+                            <button id="bSortMargin" class="active" onclick="setBrandSort('margin')" title="Highest profit % first">Profit %</button>
+                        </div>
+                    </div>
+                    <div style="flex:1;min-height:0;overflow-y:auto;">
+                        <table id="brandMarginTable" class="mini-table" style="width:100%;"></table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ---------- TAB 4 : WHAT-IF SIMULATOR ---------- -->
+    <div id="whatIfTab" class="tab-content">
+        <div class="tab-inner" style="overflow-y:auto;">
+            <div class="whatif-layout">
+
+                <!-- LEFT : Brand snapshot cards -->
+                <div class="profit-card" style="min-height:0;">
+                    <div class="whatif-snapshot-header">
+                        <h3>🏷️ Brand Snapshot <span id="whatIfCurrLabel" style="font-size:10px;color:var(--text-dim);font-weight:400;"></span></h3>
+
+                        <div class="quad-legend" id="whatIfQuadLegend" title="Quadrants split by median revenue (X) and median share of total profit (Y). Medians and profit share always reference the entire dataset. Click to filter.">
+                            <button class="ql ql-all active"   data-quad="all"    onclick="setWhatIfQuadFilter('all')"   title="Show all brands">Shared Profit: All</button>
+                            <button class="ql ql-stars"        data-quad="stars"  onclick="setWhatIfQuadFilter('stars')" title="High revenue + high share of total profit">⭐ Stars</button>
+                            <button class="ql ql-growth"       data-quad="growth" onclick="setWhatIfQuadFilter('growth')" title="Low revenue + high share of total profit">📈 Moderate</button>
+                            <button class="ql ql-risk"         data-quad="risk"   onclick="setWhatIfQuadFilter('risk')"  title="High revenue + low share of total profit">⚠ At risk</button>
+                            <button class="ql ql-review"       data-quad="review" onclick="setWhatIfQuadFilter('review')" title="Low revenue + low share of total profit">🔻 Review</button>
+                        </div>
+
+                        <div class="quad-legend" id="whatIfPClassLegend" title="Brand profit classification based on Gross Profit % (independent of profit share).">
+                            <button class="ql ql-all active" data-pclass="all" onclick="setWhatIfPClassFilter('all')">Profit class: All</button>
+                            <button class="ql ql-pcA" data-pclass="A" onclick="setWhatIfPClassFilter('A')" title="Gross profit &gt; 60%">A &gt; 60%</button>
+                            <button class="ql ql-pcB" data-pclass="B" onclick="setWhatIfPClassFilter('B')" title="Gross profit 30 – 59%">B 30–59%</button>
+                            <button class="ql ql-pcC" data-pclass="C" onclick="setWhatIfPClassFilter('C')" title="Gross profit 10 – 29%">C 10–29%</button>
+                            <button class="ql ql-pcD" data-pclass="D" onclick="setWhatIfPClassFilter('D')" title="Gross profit 0 – 9%">D 0–9%</button>
+                            <button class="ql ql-pcE" data-pclass="E" onclick="setWhatIfPClassFilter('E')" title="Drain Profit — negative gross profit %">E Drain Profit</button>
+                        </div>
+                    </div>
+                    <div id="whatIfBrandCards" class="whatif-cards"></div>
+                </div>
+
+                <!-- MIDDLE : Simulator inputs -->
+                <div class="profit-card" style="min-height:0;overflow-y:auto;">
+                    <h3 style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                        <span>💡 Simulator Inputs</span>
+                        <button class="whatif-clear-btn" onclick="resetWhatIf()" title="Reset all inputs to defaults">↺ Reset all</button>
+                    </h3>
+                    <div style="display:flex;flex-direction:column;gap:16px;padding-top:8px;">
+
+                        <div>
+                            <div class="whatif-group-label">Mode</div>
+                            <div class="whatif-mode-toggle">
+                                <button id="wModeSimple" class="active" onclick="setWhatIfMode('simple')" title="Fixed Revenue &amp; Volume; Rebalancing COGS">Simple (Fixed Revenue &amp; Volume; Rebalancing COGS)</button>
+                                <button id="wModeElastic" onclick="setWhatIfMode('elastic')" title="Price &amp; Volume Moves; Cost Stability">Elasticity (Price &amp; Volume Moves; Cost Stability)</button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="whatif-group-label">
+                                <span>Sub Family <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text-dim);">(none selected = all)</span></span>
+                                <button class="whatif-clear-btn" onclick="clearWhatIfSubs()" title="Clear sub family selection">Clear</button>
+                            </div>
+                            <select id="whatIfSubSelect" class="whatif-combo" multiple size="6" onchange="onWhatIfSubChange()"></select>
+                        </div>
+
+                        <div>
+                            <div class="whatif-group-label">
+                                <span>Brand <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text-dim);">(none selected = all in scope)</span></span>
+                                <button class="whatif-clear-btn" onclick="clearWhatIfBrands()" title="Clear brand selection">Clear</button>
+                            </div>
+                            <select id="whatIfBrandSelect" class="whatif-combo" multiple size="6" onchange="onWhatIfBrandChange()"></select>
+                        </div>
+
+                        <div>
+                            <div class="whatif-group-label">
+                                <span>Target Gross Profit %</span>
+                                <span id="whatIfVal" style="color:var(--accent);font-size:12px;text-transform:none;letter-spacing:0;">20.000%</span>
+                            </div>
+                            <div class="margin-input-row">
+                                <input type="number" id="whatIfMarginInput" min="0" max="60" step="0.001" value="20"
+                                       oninput="onWhatIfMarginInput()" title="Type a target Gross Profit %">
+                                <span style="font-size:13px;color:var(--text-muted);font-weight:700;">%</span>
+                                <span style="font-size:10px;color:var(--text-dim);margin-left:auto;">Type or drag</span>
+                            </div>
+                            <input type="range" id="whatIfMargin" min="0" max="60" value="20" step="0.001" class="whatif-slider"
+                                   oninput="onWhatIfMarginSlider()">
+                            <div style="font-size:10px;color:var(--text-dim);margin-top:4px;line-height:1.4;">
+                                Defaults to the current Gross Profit % of your selection. Edit either field to override.<br>
+                                <b>Note:</b> Items whose description starts with <i>egtc malabo</i> are <b>locked</b> — their cost/price is never rebalanced.
+                            </div>
+                        </div>
+
+                        <label id="whatIfElasticWrap" style="font-size:12px;color:var(--text-muted);display:none;">
+                            Volume uplift per profit point (%): <b id="whatIfElasticVal" style="color:var(--accent);">2.0%</b>
+                            <input type="range" id="whatIfElasticity" min="0" max="10" value="2" step="0.1" class="whatif-slider" oninput="renderWhatIf()">
+                            <div style="font-size:10px;color:var(--text-dim);margin-top:4px;line-height:1.4;">
+                                For every 1 pt profit <b>reduction</b>, assume this much volume increase.<br>
+                                e.g. 2% × 5 pts = +10% volume. Loss is symmetric if profit is raised.
+                            </div>
+                        </label>
+
+                    </div>
+                </div>
+
+                <!-- RIGHT : Impact -->
+                <div class="profit-card" style="min-height:0;overflow-y:auto;">
+                    <h3>📊 Impact</h3>
+                    <div id="whatIfResult" style="padding-top:4px;"></div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* =====================================================================
+   CONFIG
+===================================================================== */
+const MASTER_PASS = "Egtc@2026";
+const FILE_URL = 'https://raw.githubusercontent.com/abbasg2005/Excel/main/Categorizing%20revenue.xlsx';
+const REFRESH_MS = 3600000;
+const RATES = { XAF: 1, EUR: 655.96, USD: 567.61 };
+let currentCurrency = 'XAF';
+const COMBO_FILTER_COL_INDEXES = [0, 1, 2];
+const PALETTE = ['#007bff','#28a745','#e67e22','#6f42c1','#dc3545','#17a2b8','#ffc107','#20c997','#fd7e14','#6610f2','#e83e8c','#6c757d'];
+const VIEWS_KEY = 'egtc_saved_views_v1';
+
+/* Items whose description starts with this prefix are LOCKED — never rebalanced */
+const LOCKED_DESC_PREFIX = 'egtc malabo';
+
+/* =====================================================================
+   STATE
+===================================================================== */
+let HEADERS=[], ROWS=[], COLS=[], NUM_COLS=[], DIM_COLS=[];
+let measureCol=null, profitCol=null, volumeCol=null, dimCol1=null, dimCol2=null, brandCol=null, dateCol=null, subFamilyCol=null, itemCol=null, descCol=null;
+let sortState={idx:-1,asc:true}, colFilters={};
+let charts={bar:null,pie:null,top:null,ts:null};
+let lastVisible=[], tableInitialized=false;
+let brandView='all';
+let crossFilter={active:false,filters:{}};
+let chartData={bar:[],pie:[],top:[],ts:[],tsForecast:[]};
+let dateRange={from:null,to:null};
+let currentTabName='overviewTab';
+
+let profitFilter = { selectedCats: [], selectedSubs: [], selectedBrands: [] };
+let profitRank = 'all';
+let brandSort = 'margin';     // 'margin' | 'rev' | 'profit'
+
+// What-If state
+let whatIfMode = 'simple';
+let whatIfSelectedSubs = [];
+let whatIfSelectedBrands = [];
+let whatIfQuadFilter = 'all';
+let whatIfPClassFilter = 'all';
+let whatIfTargetUserSet = false;
+
+// What-If table export data
+let whatIfTableData = { headers: [], rows: [], title: 'WhatIf' };
+
+/* =====================================================================
+   HELPERS
+===================================================================== */
+const nf2=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const nf0=new Intl.NumberFormat('en-US');
+const nfCompact=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1});
+const fmt=v=>nf2.format(isFinite(v)?v:0);
+const fmtI=v=>nf0.format(isFinite(v)?v:0);
+
+if(typeof ChartDataLabels!=='undefined'){
+    Chart.register(ChartDataLabels);
+    Chart.defaults.plugins.datalabels={display:false};
+}
+
+function parseVal(v){
+    if(v===null||v===undefined||v==='') return 0;
+    if(typeof v==='number') return v;
+    const n=parseFloat(v.toString().replace(/[^0-9.\-]/g,''));
+    return isNaN(n)?0:n;
+}
+function isExcludedFromConversion(colName){
+    if(!colName) return false;
+    const l=colName.toLowerCase();
+    return ['factor','volume','qty','quantity','weight','kg','mt','boxes'].some(k=>l.includes(k));
+}
+function convertVal(v,colIndex){
+    const raw=parseVal(v);
+    if(colIndex!==undefined&&COLS[colIndex]&&isExcludedFromConversion(COLS[colIndex].name)) return raw;
+    return raw/(RATES[currentCurrency]||1);
+}
+function escapeHtml(s){
+    return(s===null||s===undefined?'':s.toString())
+        .replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function setStatus(msg,isError){
+    const el=document.getElementById('sync-status');
+    el.innerText=msg; el.className=isError?'error':'';
+}
+function showToast(msg){
+    const t=document.getElementById('toast');
+    t.innerText=msg; t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer=setTimeout(()=>t.classList.remove('show'),2200);
+}
+function toDate(v){
+    if(v instanceof Date && !isNaN(v)) return v;
+    if(!v) return null;
+    const d = new Date(v);
+    return isNaN(d) ? null : d;
+}
+function isoDate(d){ return d ? d.toISOString().slice(0,10) : ''; }
+function median(arr){
+    if(!arr.length) return 0;
+    const s=[...arr].sort((a,b)=>a-b);
+    const m=Math.floor(s.length/2);
+    return s.length%2 ? s[m] : (s[m-1]+s[m])/2;
+}
+
+/* ABC classification — items must be sorted by value desc */
+function classifyABC(items, valueKey){
+    const key = valueKey || 'value';
+    const total = items.reduce((s,o)=>s + (o[key]||0), 0) || 1;
+    let cum = 0;
+    return items.map(o => {
+        cum += (o[key]||0);
+        const pct = cum / total * 100;
+        const abc = pct <= 80.0001 ? 'A' : pct <= 95.0001 ? 'B' : 'C';
+        return { abc, cumPct: pct };
+    });
+}
+function abcBadge(abc){
+    if(!abc) return '';
+    return `<span class="abc-badge abc-${abc}" title="ABC class: ${abc}">${abc}</span>`;
+}
+
+/* Brand profit classification:
+   A > 60% | B 30–59% | C 10–29% | D 0–9% | E Drain Profit (negative) */
+function classifyProfitABCD(margin){
+    if(margin > 60)  return 'A';
+    if(margin >= 30) return 'B';
+    if(margin >= 10) return 'C';
+    if(margin >= 0)  return 'D';
+    return 'E';
+}
+function pclassBadge(p){
+    if(!p) return '';
+    const labels = {
+        A:'> 60%',
+        B:'30–59%',
+        C:'10–29%',
+        D:'0–9%',
+        E:'Drain Profit (< 0%)'
+    };
+    return `<span class="pclass-badge pclass-${p}" title="Profit class ${p} — ${labels[p]}">${p}</span>`;
+}
+
+/* Quadrant classification */
+function classifyQuadrant(rev, profitShare, medianRev, medianProfitShare){
+    const highRev    = rev         >= medianRev;
+    const highProfit = profitShare >= medianProfitShare;
+    if(highRev && highProfit)       return { quad:'stars',  quadLabel:'⭐ Stars' };
+    if(!highRev && highProfit)      return { quad:'growth', quadLabel:'📈 Moderate' };
+    if(highRev && !highProfit)      return { quad:'risk',   quadLabel:'⚠ At risk' };
+    return                                 { quad:'review', quadLabel:'🔻 Review' };
+}
+
+/* LOCK check for items that cannot be rebalanced */
+function isLockedFromRebalance(desc){
+    return (desc||'').toString().trim().toLowerCase().startsWith(LOCKED_DESC_PREFIX);
+}
+
+function setWhatIfPClassFilter(p){
+    whatIfPClassFilter = p;
+    renderWhatIf();
+}
+
+/* =====================================================================
+   SUBFAMILY RIBBON
+===================================================================== */
+function renderSubfamilyRibbon(rows){
+    const chips = document.getElementById('subfamilyRibbonChips');
+    if(!chips) return;
+    const label = document.querySelector('#subfamilyRibbon .sf-ribbon-label');
+    if(label) label.textContent = 'Revenue by ' + (subFamilyCol ? subFamilyCol.name : 'Sub Family');
+    if(!subFamilyCol || !measureCol){
+        chips.innerHTML = '<span style="font-size:11px;color:var(--text-dim);">No sub family column detected</span>';
+        return;
+    }
+    const agg = buildSubFamilyAgg(rows);
+    const allActive = whatIfSelectedSubs.length === 0;
+    const totalRev = agg.reduce((s,o)=>s+o.rev, 0);
+    let html = `<button class="sf-chip${allActive?' active':''}" onclick="clearSubfamilyRibbon()" title="Show all sub families">All <span class="sf-val">${nfCompact.format(totalRev)}</span></button>`;
+    agg.forEach(o => {
+        const isActive = whatIfSelectedSubs.includes(o.key);
+        const safe = escapeHtml(o.key).replace(/'/g, "\\'");
+        html += `<button class="sf-chip${isActive?' active':''}"
+            title="${escapeHtml(o.key)} — ${fmt(o.rev)} ${currentCurrency} · Click to filter"
+            onclick="toggleSubfamilyRibbon('${safe}')">
+            <span class="sf-name">${escapeHtml(o.key)}</span>
+            <span class="sf-val">${nfCompact.format(o.rev)}</span>
+        </button>`;
+    });
+    chips.innerHTML = html;
+}
+function toggleSubfamilyRibbon(key){
+    const i = whatIfSelectedSubs.indexOf(key);
+    if(i >= 0) whatIfSelectedSubs.splice(i, 1);
+    else whatIfSelectedSubs.push(key);
+    whatIfTargetUserSet = false;
+    if(document.getElementById('whatIfTab').classList.contains('active')){
+        renderWhatIf();
+    } else {
+        switchTabByName('whatIfTab');
+    }
+    renderSubfamilyRibbon(lastVisible);
+}
+function clearSubfamilyRibbon(){
+    whatIfSelectedSubs = [];
+    whatIfTargetUserSet = false;
+    if(document.getElementById('whatIfTab').classList.contains('active')){
+        renderWhatIf();
+    }
+    renderSubfamilyRibbon(lastVisible);
+}
+
+/* =====================================================================
+   RESPONSIVE RESIZE
+===================================================================== */
+function refreshChartSizes(){
+    try{
+        const barInner = document.getElementById('barChartInner');
+        const barCard  = document.getElementById('barChartContainer') ? document.getElementById('barChartContainer').closest('.widget-card') : null;
+        const barFocused = barCard && barCard.classList.contains('focused');
+        if(barInner && chartData.bar.length && !barFocused){
+            const el = document.getElementById('barChartContainer');
+            const h  = (el && el.clientHeight) || 400;
+            barInner.style.height = Math.max(h, chartData.bar.length*22 + 44) + 'px';
+        }
+        const topInner = document.getElementById('topChartInner');
+        const topCard  = document.getElementById('topChartContainer') ? document.getElementById('topChartContainer').closest('.widget-card') : null;
+        const topFocused = topCard && topCard.classList.contains('focused');
+        if(topInner && chartData.top.length && !topFocused){
+            const el = document.getElementById('topChartContainer');
+            const h  = (el && el.clientHeight) || 400;
+            topInner.style.height = Math.max(h, chartData.top.length*19 + 37) + 'px';
+        }
+    }catch(e){ /* silent */ }
+    Object.values(charts).forEach(c => { if(c){ try{ c.resize(); }catch(e){} } });
+}
+let _resizeTimer = null;
+window.addEventListener('resize', () => {
+    clearTimeout(_resizeTimer);
+    _resizeTimer = setTimeout(refreshChartSizes, 120);
+});
+window.addEventListener('orientationchange', () => {
+    clearTimeout(_resizeTimer);
+    _resizeTimer = setTimeout(refreshChartSizes, 200);
+});
+
+/* =====================================================================
+   FOCUS MODE
+===================================================================== */
+function focusCard(btn){
+    const card = btn.closest('.widget-card, .profit-card, #tsCard');
+    if(!card) return;
+    const overlay = document.getElementById('focusOverlay');
+    if(card.classList.contains('focused')){
+        card.classList.remove('focused');
+        overlay.classList.remove('active');
+    } else {
+        document.querySelectorAll('.focused').forEach(c=>c.classList.remove('focused'));
+        card.classList.add('focused');
+        overlay.classList.add('active');
+        const barInner = card.querySelector('#barChartInner');
+        const topInner = card.querySelector('#topChartInner');
+        if(barInner && chartData.bar.length) barInner.style.height = Math.max(400, chartData.bar.length*22 + 60) + 'px';
+        if(topInner && chartData.top.length) topInner.style.height = Math.max(400, chartData.top.length*22 + 60) + 'px';
+    }
+    setTimeout(refreshChartSizes, 60);
+}
+function exitFocus(){
+    document.querySelectorAll('.focused').forEach(c=>c.classList.remove('focused'));
+    document.getElementById('focusOverlay').classList.remove('active');
+    setTimeout(refreshChartSizes, 60);
+}
+
+/* =====================================================================
+   AUTH
+===================================================================== */
+window.onload=()=>{
+    document.getElementById('passInput').focus();
+    renderViewsMenu();
+};
+function checkPass(){
+    const v=document.getElementById('passInput').value.trim();
+    if(v===MASTER_PASS){
+        document.getElementById('login-overlay').style.display='none';
+        document.getElementById('main-content').style.display='flex';
+        syncAllData();
+        setInterval(syncAllData,REFRESH_MS);
+        makeClickablesAccessible();
+    } else {
+        document.getElementById('failMsg').style.display='block';
+        document.getElementById('passInput').value='';
+        document.getElementById('passInput').focus();
+    }
+}
+
+function makeClickablesAccessible(){
+    document.querySelectorAll('[onclick]').forEach(el=>{
+        if(!el.hasAttribute('tabindex') && !['BUTTON','A','INPUT','SELECT'].includes(el.tagName)){
+            el.setAttribute('tabindex','0');
+        }
+    });
+}
+document.addEventListener('keydown', e=>{
+    const t = e.target;
+    if((e.key === 'Enter' || e.key === ' ') && t && t.hasAttribute && t.hasAttribute('onclick') && !['BUTTON','A','INPUT','SELECT','TEXTAREA'].includes(t.tagName)){
+        e.preventDefault();
+        t.click();
+        return;
+    }
+    const isInput = ['INPUT','SELECT','TEXTAREA'].includes(t.tagName);
+    if(e.key === 'Escape'){
+        if(document.querySelector('.focused')){ exitFocus(); return; }
+        if(isInput){ t.blur(); return; }
+        closeViewsMenu();
+        clearAllFilters();
+        return;
+    }
+    if(isInput) return;
+    if(e.ctrlKey || e.metaKey){
+        if(e.key === 'e'){ e.preventDefault(); exportFiltered(); return; }
+        if(e.key === 's'){ e.preventDefault(); saveCurrentView(); return; }
+    }
+    if(e.key === '1'){ switchTabByName('overviewTab'); }
+    if(e.key === '2'){ switchTabByName('dataTab'); }
+    if(e.key === '3'){ switchTabByName('profitTab'); }
+    if(e.key === '4'){ switchTabByName('whatIfTab'); }
+    if(e.key === '/'){ e.preventDefault(); document.getElementById('globalSearch').focus(); }
+});
+
+/* =====================================================================
+   KPI COPY
+===================================================================== */
+function copyKPI(id){
+    const val=document.getElementById(id).innerText;
+    navigator.clipboard.writeText(val).then(()=>showToast('Copied: '+val)).catch(()=>showToast('Copy failed'));
+}
+
+/* =====================================================================
+   TABS
+===================================================================== */
+function openTab(evt,tabName){
+    switchTabByName(tabName);
+    if(evt && evt.currentTarget){
+        document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+        evt.currentTarget.classList.add('active');
+    }
+}
+function switchTabByName(tabName){
+    currentTabName = tabName;
+    document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b=>{
+        b.classList.toggle('active', b.getAttribute('data-tab') === tabName);
+    });
+    document.getElementById(tabName).classList.add('active');
+    if(tabName==='dataTab'&&!tableInitialized) buildTable();
+    if(tabName==='profitTab') renderProfitTab(lastVisible);
+    if(tabName==='whatIfTab') renderWhatIfTab();
+    setTimeout(()=>{
+        Object.values(charts).forEach(c=>c&&c.resize());
+        if(tabName === 'overviewTab') refreshChartSizes();
+    },60);
+}
+function changeCurrency(val){
+    currentCurrency=val;
+    document.getElementById('globalCurrencySelect').value=val;
+    const lbl = document.getElementById('kpiCurrencyLabel');
+    if(lbl) lbl.textContent = `(${val})`;
+    if(tableInitialized) buildTable();
+    applyFilters();
+    if(document.getElementById('profitTab').classList.contains('active')){
+        renderProfitTab(lastVisible);
+    }
+    if(document.getElementById('whatIfTab').classList.contains('active')){
+        renderWhatIfTab();
+    }
+}
+
+/* =====================================================================
+   BRAND VIEW TOGGLE (Overview tab)
+===================================================================== */
+function setBrandView(v){
+    brandView=v;
+    ['all','top5','bot5'].forEach(k=>{
+        document.getElementById('btn'+k.charAt(0).toUpperCase()+k.slice(1)).classList.toggle('active',k===v);
+    });
+    updateCharts(lastVisible);
+}
+function filterBrandData(data){
+    if(brandView==='top5') return data.slice(0,5);
+    if(brandView==='bot5') return data.slice(-5).reverse();
+    return data;
+}
+
+/* =====================================================================
+   DATE RANGE
+===================================================================== */
+function setDateRange(){
+    const f = document.getElementById('dateFrom').value;
+    const t = document.getElementById('dateTo').value;
+    dateRange.from = f ? new Date(f + 'T00:00:00') : null;
+    dateRange.to   = t ? new Date(t + 'T23:59:59') : null;
+    applyFilters();
+}
+function clearDateRange(){
+    document.getElementById('dateFrom').value = '';
+    document.getElementById('dateTo').value = '';
+    dateRange = {from:null, to:null};
+    applyFilters();
+}
+
+/* =====================================================================
+   CROSS FILTER
+===================================================================== */
+function getCFRows(rows,excludeSource){
+    let r=rows;
+    for(const [src,cf] of Object.entries(crossFilter.filters)){
+        if(src===excludeSource) continue;
+        r=r.filter(row=>{
+            let v=row.rowData[cf.colIdx];
+            if(v instanceof Date) v=v.toLocaleDateString('en-GB');
+            v=(v===''||v===null||v===undefined)?'(Blank)':v.toString().trim();
+            return cf.values.includes(v);
+        });
+    }
+    return r;
+}
+function setCrossFilter(source,colIdx,value,dimName,multi){
+    const existing=crossFilter.filters[source];
+    if(existing&&existing.colIdx===colIdx){
+        if(multi){
+            const i=existing.values.indexOf(value);
+            if(i>=0) existing.values.splice(i,1); else existing.values.push(value);
+            if(existing.values.length===0){delete crossFilter.filters[source];}
+        } else {
+            if(existing.values.length===1&&existing.values[0]===value){
+                delete crossFilter.filters[source];
+            } else {
+                existing.values=[value];
+            }
+        }
+    } else {
+        crossFilter.filters[source]={colIdx,values:[value],dimName};
+    }
+    crossFilter.active=Object.keys(crossFilter.filters).length>0;
+    updateCrossFilterBar();
+    updateCharts(lastVisible);
+}
+function clearSourceCrossFilter(source){
+    delete crossFilter.filters[source];
+    crossFilter.active=Object.keys(crossFilter.filters).length>0;
+    updateCrossFilterBar();
+    updateCharts(lastVisible);
+}
+function clearCrossFilter(){
+    crossFilter={active:false,filters:{}};
+    updateCrossFilterBar();
+    updateCharts(lastVisible);
+}
+function updateCrossFilterBar(){
+    const bar=document.getElementById('crossFilterBar');
+    if(!crossFilter.active){bar.classList.add('hidden');updateCardBadges();return;}
+    bar.classList.remove('hidden');
+    const chips=document.getElementById('cfChips');
+    chips.innerHTML='';
+    for(const [src,cf] of Object.entries(crossFilter.filters)){
+        const label=cf.dimName+': '+cf.values.join(', ');
+        const chip=document.createElement('span');
+        chip.className='cf-chip';
+        chip.innerHTML=escapeHtml(label)+` <button class="cf-chip-x" onclick="clearSourceCrossFilter('${src}')" title="Remove filter">✕</button>`;
+        chips.appendChild(chip);
+    }
+    updateCardBadges();
+}
+function updateCardBadges(){
+    ['bar','pie','top'].forEach(src=>{
+        const badge=document.getElementById('badge-'+src);
+        if(!badge) return;
+        if(crossFilter.filters[src]){
+            badge.style.display='block';
+            badge.textContent='✕ '+crossFilter.filters[src].values.length+' filter'+(crossFilter.filters[src].values.length>1?'s':'');
+        } else {
+            badge.style.display='none';
+        }
+    });
+}
+
+/* =====================================================================
+   PROFITABILITY TAB LOCAL FILTER
+===================================================================== */
+function toggleProfitCat(key, multi) {
+    if (multi) {
+        const i = profitFilter.selectedCats.indexOf(key);
+        if (i >= 0) profitFilter.selectedCats.splice(i, 1);
+        else profitFilter.selectedCats.push(key);
+    } else {
+        if (profitFilter.selectedCats.length === 1 && profitFilter.selectedCats[0] === key) {
+            profitFilter.selectedCats = [];
+        } else {
+            profitFilter.selectedCats = [key];
+        }
+    }
+    profitFilter.selectedBrands = [];
+    renderProfitTab(lastVisible);
+}
+function setProfitSubTab(key) {
+    if (profitFilter.selectedSubs.length === 1 && profitFilter.selectedSubs[0] === key) {
+        profitFilter.selectedSubs = [];
+    } else {
+        profitFilter.selectedSubs = [key];
+    }
+    profitFilter.selectedCats = [];
+    profitFilter.selectedBrands = [];
+    renderProfitTab(lastVisible);
+}
+function toggleProfitBrand(key, multi) {
+    if (multi) {
+        const i = profitFilter.selectedBrands.indexOf(key);
+        if (i >= 0) profitFilter.selectedBrands.splice(i, 1);
+        else profitFilter.selectedBrands.push(key);
+    } else {
+        if (profitFilter.selectedBrands.length === 1 && profitFilter.selectedBrands[0] === key) {
+            profitFilter.selectedBrands = [];
+        } else {
+            profitFilter.selectedBrands = [key];
+        }
+    }
+    renderProfitTab(lastVisible);
+}
+function setProfitRank(rank) {
+    profitRank = rank;
+    ['all', 'top5', 'bot5'].forEach(k => {
+        const b = document.getElementById('pRank' + k.charAt(0).toUpperCase() + k.slice(1));
+        if (b) b.classList.toggle('active', k === rank);
+    });
+    renderProfitTab(lastVisible);
+}
+function setBrandSort(mode) {
+    brandSort = mode;
+    ['rev', 'profit', 'margin'].forEach(k => {
+        const id = k === 'rev' ? 'bSortRev' : k === 'profit' ? 'bSortProfit' : 'bSortMargin';
+        const b = document.getElementById(id);
+        if (b) b.classList.toggle('active', k === mode);
+    });
+    renderProfitTab(lastVisible);
+}
+function clearProfitFilter() {
+    profitFilter = { selectedCats: [], selectedSubs: [], selectedBrands: [] };
+    renderProfitTab(lastVisible);
+}
+function clearProfitBrandFilter() {
+    profitFilter.selectedBrands = [];
+    renderProfitTab(lastVisible);
+}
+function clearProfitSubFilter() {
+    profitFilter.selectedSubs = [];
+    profitFilter.selectedCats = [];
+    profitFilter.selectedBrands = [];
+    renderProfitTab(lastVisible);
+}
+function updateProfitFilterBar() {
+    const bar = document.getElementById('profitFilterBar');
+    const chips = document.getElementById('profitCfChips');
+    const hasCat = profitFilter.selectedCats.length > 0;
+    const hasSub = profitFilter.selectedSubs.length > 0;
+    const hasBrand = profitFilter.selectedBrands.length > 0;
+
+    if (!hasCat && !hasSub && !hasBrand) {
+        bar.classList.add('hidden');
+        return;
+    }
+    bar.classList.remove('hidden');
+    chips.innerHTML = '';
+
+    if (hasSub) {
+        const chip = document.createElement('span');
+        chip.className = 'cf-chip';
+        chip.innerHTML = 'Sub Family: ' + escapeHtml(profitFilter.selectedSubs.join(', '))
+            + ` <button class="cf-chip-x" onclick="clearProfitSubFilter();" title="Remove">✕</button>`;
+        chips.appendChild(chip);
+    }
+    if (hasCat) {
+        const chip = document.createElement('span');
+        chip.className = 'cf-chip';
+        chip.innerHTML = 'Category: ' + escapeHtml(profitFilter.selectedCats.join(', '))
+            + ` <button class="cf-chip-x" onclick="profitFilter.selectedCats=[];profitFilter.selectedBrands=[];renderProfitTab(lastVisible);" title="Remove">✕</button>`;
+        chips.appendChild(chip);
+    }
+    if (hasBrand) {
+        const chip = document.createElement('span');
+        chip.className = 'cf-chip';
+        chip.innerHTML = 'Brand: ' + escapeHtml(profitFilter.selectedBrands.join(', '))
+            + ` <button class="cf-chip-x" onclick="clearProfitBrandFilter();" title="Remove">✕</button>`;
+        chips.appendChild(chip);
+    }
+}
+
+/* =====================================================================
+   DATA LOADING
+===================================================================== */
+async function syncAllData(){
+    setStatus('Syncing…');
+    let attempt = 0;
+    while(attempt < 3){
+        try{
+            const res=await fetch(FILE_URL+'?t='+Date.now(),{cache:'no-store'});
+            if(!res.ok) throw new Error('HTTP '+res.status);
+            const buf=await res.arrayBuffer();
+            const wb=XLSX.read(buf,{type:'array',cellDates:true});
+            buildFromWorkbook(wb);
+            setStatus('Last Sync: '+new Date().toLocaleTimeString());
+            return;
+        }catch(e){
+            attempt++;
+            console.error('Sync attempt '+attempt+' failed:', e);
+            if(attempt >= 3){
+                setStatus('Sync failed: '+e.message+(lastVisible.length?' (using cached data)':''),true);
+            } else {
+                await new Promise(r => setTimeout(r, 800 * attempt));
+            }
+        }
+    }
+}
+function buildFromWorkbook(wb){
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    const json=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true});
+    if(!json.length){setStatus('Workbook is empty',true);return;}
+    let hIdx=0,best=-1;
+    for(let i=0;i<Math.min(12,json.length);i++){
+        const filled=(json[i]||[]).filter(v=>v!==''&&v!==null&&v!==undefined).length;
+        if(filled>best){best=filled;hIdx=i;}
+    }
+    let rawHeaders=(json[hIdx]||[]).map((h,i)=>{
+        const s=(h===null||h===undefined||h==='')?'':h.toString().trim();
+        return s||('Column '+(i+1));
+    });
+    let volIdx=rawHeaders.findIndex(h=>/sales volume.*31\/08/i.test(h)||/volume.*31\/08/i.test(h));
+    let revIdx=rawHeaders.findIndex(h=>/total revenue/i.test(h));
+    if(volIdx!==-1&&revIdx!==-1&&volIdx>revIdx){
+        const [volHeader]=rawHeaders.splice(volIdx,1);
+        rawHeaders.splice(revIdx,0,volHeader);
+        json.slice(hIdx+1).forEach(r=>{const [vv]=r.splice(volIdx,1);r.splice(revIdx,0,vv);});
+    }
+    HEADERS=rawHeaders;
+    const width=HEADERS.length;
+    const body=json.slice(hIdx+1).filter(r=>r.some(v=>v!==''&&v!==null&&v!==undefined));
+    ROWS=body.map(r=>{
+        const rowData=[];
+        for(let i=0;i<width;i++) rowData.push(r[i]===undefined?'':r[i]);
+        return{rowData,search:rowData.map(v=>v instanceof Date?v.toLocaleDateString('en-GB'):v).join(' ').toUpperCase(),visible:true};
+    });
+    buildColumnMetaFast();
+    tableInitialized=false;
+    applyFilters();
+}
+function buildColumnMetaFast(){
+    COLS=HEADERS.map((name,i)=>{
+        let numCount=0,dateCount=0,totalChecked=0;
+        const sampleSize=Math.min(ROWS.length,100);
+        for(let j=0;j<sampleSize;j++){
+            const v=ROWS[j].rowData[i];
+            if(v===''||v===null||v===undefined) continue;
+            totalChecked++;
+            if(v instanceof Date) dateCount++;
+            else if(typeof v==='number') numCount++;
+            else{
+                const s=v.toString().trim();
+                if(/^-?[\d,]+(\.\d+)?$/.test(s)) numCount++;
+                else if(/^\d{4}-\d{1,2}(-\d{1,2})?/.test(s)||/^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}/.test(s)) dateCount++;
+            }
+        }
+        let type='text';
+        if(totalChecked>0&&numCount/totalChecked>=0.7) type='num';
+        else if(totalChecked>0&&dateCount/totalChecked>=0.7) type='date';
+        const filterMode=type==='num'?'num':'text';
+        return{index:i,name,type,filterMode};
+    });
+    NUM_COLS=COLS.filter(c=>c.type==='num');
+    DIM_COLS=COLS.filter(c=>c.type!=='num');
+    measureCol=pickByPattern(NUM_COLS,[/revenue/i,/amount/i,/sales/i,/value/i,/turnover/i,/total/i,/net/i])||NUM_COLS[0]||null;
+    profitCol=pickByPattern(NUM_COLS,[/profit/i,/margin/i,/gain/i,/net income/i])||null;
+    volumeCol=pickByPattern(NUM_COLS,[/sales volume/i,/volume/i,/qty/i,/quantity/i])||null;
+    dimCol1=pickDim([/categor/i,/product/i,/segment/i,/family/i,/type/i,/group/i,/line/i],null);
+    dimCol2=pickDim([/sub.?family/i,/channel/i,/region/i,/market/i,/country/i,/customer/i,/client/i,/branch/i,/area/i],dimCol1);
+    brandCol=COLS.find(c=>/brand/i.test(c.name))||COLS.find(c=>/sub.?family/i.test(c.name))||dimCol2||DIM_COLS[0];
+    subFamilyCol = COLS.find(c=>/sub.?family/i.test(c.name)) || null;
+    itemCol = COLS.find(c =>
+        c !== dimCol1 && c !== dimCol2 && c !== brandCol && c !== subFamilyCol &&
+        /item|sku|article|product|designation|libell/i.test(c.name)
+    ) || null;
+    descCol = COLS.find(c =>
+        c !== dimCol1 && c !== dimCol2 && c !== brandCol && c !== subFamilyCol &&
+        /desc|description|designation|libell|product.*name|^name$/i.test(c.name)
+    ) || null;
+
+    dateCol=COLS.find(c=>c.type==='date')||null;
+    document.getElementById('kpiCatLabel').innerText=dimCol1?dimCol1.name:'Categories';
+    if(dateCol){
+        const dates = ROWS.map(r=>toDate(r.rowData[dateCol.index])).filter(Boolean).sort((a,b)=>a-b);
+        if(dates.length){
+            document.getElementById('tsCard').classList.remove('hidden');
+            const fromInp = document.getElementById('dateFrom');
+            const toInp = document.getElementById('dateTo');
+            const minD = isoDate(dates[0]);
+            const maxD = isoDate(dates[dates.length-1]);
+            fromInp.min = minD; fromInp.max = maxD;
+            toInp.min = minD; toInp.max = maxD;
+        }
+    } else {
+        document.getElementById('tsCard').classList.add('hidden');
+    }
+}
+function pickByPattern(list,patterns){for(const p of patterns){const c=list.find(c=>p.test(c.name));if(c)return c;}return null;}
+function pickDim(patterns,exclude){for(const p of patterns){const c=DIM_COLS.find(c=>c!==exclude&&p.test(c.name));if(c)return c;}return DIM_COLS.find(c=>c!==exclude)||DIM_COLS[0]||null;}
+
+/* =====================================================================
+   TABLE (Data Explorer)
+===================================================================== */
+function getUniqueColumnValues(ci){
+    const set=new Set();
+    ROWS.forEach(r=>{let v=r.rowData[ci];if(v instanceof Date)v=v.toLocaleDateString('en-GB');v=(v===''||v===null||v===undefined)?'':v.toString().trim();if(v!=='')set.add(v);});
+    return[...set].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
+}
+function getAvailableComboValues(colIndex){
+    const q=(document.getElementById('globalSearch').value||'').toUpperCase();
+    const others=Object.entries(colFilters).filter(([idx,v])=>+idx!==colIndex&&v!==''&&v!==undefined&&v!==null);
+    const set=new Set();
+    ROWS.forEach(r=>{
+        if(q&&!r.search.includes(q)) return;
+        for(const[idx,val]of others){if(!cellMatches(COLS[+idx],r.rowData[+idx],val))return;}
+        let v=r.rowData[colIndex];
+        if(v instanceof Date)v=v.toLocaleDateString('en-GB');
+        v=(v===''||v===null||v===undefined)?'':v.toString().trim();
+        if(v!=='')set.add(v);
+    });
+    return[...set].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
+}
+function refreshComboFilters(){
+    if(!tableInitialized) return;
+    COMBO_FILTER_COL_INDEXES.forEach(ci=>{
+        const sel=document.querySelector(`#dataTable thead tr.filter-row select[data-col="${ci}"]`);
+        if(!sel) return;
+        const current=colFilters[ci]||'';
+        const values=getAvailableComboValues(ci);
+        if(current&&!values.includes(current)) values.unshift(current);
+        sel.innerHTML='';
+        const optAll=document.createElement('option');optAll.value='';optAll.innerText='All';sel.appendChild(optAll);
+        values.forEach(v=>{const opt=document.createElement('option');opt.value=v;opt.innerText=v;sel.appendChild(opt);});
+        sel.value=current;
+    });
+}
+function buildTable(){
+    const table=document.getElementById('dataTable');
+    table.innerHTML='';
+    const thead=document.createElement('thead');
+    const tr1=document.createElement('tr');
+    COLS.forEach(c=>{
+        const th=document.createElement('th');
+        let nm=c.name;
+        if(c.type==='num'&&currentCurrency!=='XAF'&&!isExcludedFromConversion(c.name)) nm+=` (${currentCurrency})`;
+        th.innerHTML=`<span>${escapeHtml(nm)}</span><span class="sort-ind">⇅</span>`;
+        th.title='Click to sort';th.onclick=()=>sortBy(c.index);tr1.appendChild(th);
+    });
+    thead.appendChild(tr1);
+    const tr2=document.createElement('tr');tr2.className='filter-row';
+    COLS.forEach(c=>{
+        const th=document.createElement('th');
+        if(COMBO_FILTER_COL_INDEXES.includes(c.index)){
+            const sel=document.createElement('select');
+            sel.setAttribute('data-col',c.index);sel.title='Select a value to filter';
+            const optAll=document.createElement('option');optAll.value='';optAll.innerText='All';sel.appendChild(optAll);
+            getUniqueColumnValues(c.index).forEach(v=>{const opt=document.createElement('option');opt.value=v;opt.innerText=v;sel.appendChild(opt);});
+            sel.value=colFilters[c.index]||'';
+            sel.onchange=e=>{colFilters[c.index]=e.target.value;applyFilters();};
+            th.appendChild(sel);
+        } else {
+            const inp=document.createElement('input');inp.type='text';
+            inp.placeholder=c.filterMode==='num'?'>1000':'Filter...';
+            inp.value=colFilters[c.index]||'';
+            inp.oninput=e=>{colFilters[c.index]=e.target.value;applyFilters();};
+            th.appendChild(inp);
+        }
+        tr2.appendChild(th);
+    });
+    thead.appendChild(tr2);table.appendChild(thead);
+    const tbody=document.createElement('tbody');tbody.id='dataBody';table.appendChild(tbody);
+    tableInitialized=true;renderTableRows();refreshComboFilters();
+}
+function renderTableRows(){
+    if(!tableInitialized) return;
+    const tbody=document.getElementById('dataBody');if(!tbody) return;
+    tbody.innerHTML='';
+    const visibleRows=ROWS.filter(r=>r.visible);
+    const cap=500;
+    const sliceRows=visibleRows.slice(0,cap);
+    const banner=document.getElementById('rowCapBanner');
+    if(visibleRows.length>cap){
+        banner.style.display='block';
+        document.getElementById('rowCapTotal').innerText=fmtI(visibleRows.length);
+    } else {
+        banner.style.display='none';
+    }
+    const fragment=document.createDocumentFragment();
+    sliceRows.forEach(r=>{
+        const tr=document.createElement('tr');
+        r.rowData.forEach((v,i)=>{
+            const td=document.createElement('td');
+            if(v instanceof Date) td.innerText=v.toLocaleDateString('en-GB');
+            else if(COLS[i].type==='num'&&v!==''&&v!==null&&v!==undefined){td.innerText=fmt(convertVal(v,i));td.classList.add('num-cell');}
+            else td.innerText=(v===null||v===undefined)?'':v;
+            tr.appendChild(td);
+        });
+        fragment.appendChild(tr);
+    });
+    tbody.appendChild(fragment);
+}
+
+/* =====================================================================
+   SORTING / FILTERING
+===================================================================== */
+function sortBy(idx){
+    if(sortState.idx===idx) sortState.asc=!sortState.asc;
+    else{sortState.idx=idx;sortState.asc=true;}
+    const col=COLS[idx];
+    ROWS.sort((a,b)=>{
+        let x=a.rowData[idx],y=b.rowData[idx];
+        if(col.type==='num'){x=parseVal(x);y=parseVal(y);return sortState.asc?x-y:y-x;}
+        if(x instanceof Date)x=x.getTime();if(y instanceof Date)y=y.getTime();
+        x=(x===null||x===undefined)?'':x.toString();y=(y===null||y===undefined)?'':y.toString();
+        return sortState.asc?x.localeCompare(y,undefined,{numeric:true}):y.localeCompare(x,undefined,{numeric:true});
+    });
+    renderTableRows();
+    document.querySelectorAll('#dataTable thead tr:first-child th').forEach((th,i)=>{
+        const ind=th.querySelector('.sort-ind');
+        ind.innerText=(i===idx)?(sortState.asc?'▲':'▼'):'⇅';
+        ind.style.opacity=(i===idx)?'1':'.55';
+    });
+}
+function cellMatches(col,cellVal,f){
+    if(f===''||f===undefined||f===null) return true;
+    f=f.toString().trim();if(f==='') return true;
+    if(col.filterMode==='num'){
+        const m=f.match(/^(>=|<=|>|<|=)\s*(-?[\d.,]+)$/);
+        if(m){
+            const a=convertVal(cellVal,col.index),b=parseVal(m[2]);
+            switch(m[1]){case'>':return a>b;case'<':return a<b;case'>=':return a>=b;case'<=':return a<=b;case'=':return Math.abs(a-b)<0.005;}
+        }
+        const raw=convertVal(cellVal,col.index);
+        return String(raw).toUpperCase().includes(f.toUpperCase())||fmt(raw).toUpperCase().includes(f.toUpperCase());
+    }
+    if(COMBO_FILTER_COL_INDEXES.includes(col.index)){
+        const s=(cellVal instanceof Date)?cellVal.toLocaleDateString('en-GB'):(cellVal===null||cellVal===undefined?'':cellVal.toString().trim());
+        return s===f;
+    }
+    const s=(cellVal instanceof Date)?cellVal.toLocaleDateString('en-GB'):(cellVal===null||cellVal===undefined?'':cellVal.toString());
+    return s.toUpperCase().includes(f.toUpperCase());
+}
+function applyFilters(){
+    const q=(document.getElementById('globalSearch').value||'').toUpperCase();
+    const active=Object.entries(colFilters).filter(([,v])=>v!==''&&v!==undefined);
+    lastVisible=[];
+    ROWS.forEach(r=>{
+        let ok=!q||r.search.includes(q);
+        if(ok){for(const[idx,val]of active){if(!cellMatches(COLS[+idx],r.rowData[+idx],val)){ok=false;break;}}}
+        if(ok && (dateRange.from||dateRange.to) && dateCol){
+            const d = toDate(r.rowData[dateCol.index]);
+            if(!d) ok=false;
+            else{
+                if(dateRange.from && d < dateRange.from) ok=false;
+                if(dateRange.to && d > dateRange.to) ok=false;
+            }
+        }
+        r.visible=ok;if(ok)lastVisible.push(r);
+    });
+    document.getElementById('filterChip').innerText=`${fmtI(lastVisible.length)} / ${fmtI(ROWS.length)} rows`;
+    updateKPIs(lastVisible);
+    renderSubfamilyRibbon(lastVisible);
+    updateCharts(lastVisible);
+    renderTableRows();
+    refreshComboFilters();
+    if(document.getElementById('profitTab').classList.contains('active')){
+        renderProfitTab(lastVisible);
+    }
+    if(document.getElementById('whatIfTab').classList.contains('active')){
+        renderWhatIfTab();
+    }
+}
+function clearAllFilters(){
+    colFilters={};
+    document.getElementById('globalSearch').value='';
+    document.querySelectorAll('#dataTable thead tr.filter-row input').forEach(i=>i.value='');
+    document.querySelectorAll('#dataTable thead tr.filter-row select').forEach(s=>s.value='');
+    dateRange={from:null,to:null};
+    const df=document.getElementById('dateFrom'), dt=document.getElementById('dateTo');
+    if(df) df.value=''; if(dt) dt.value='';
+    clearCrossFilter();applyFilters();
+}
+
+/* =====================================================================
+   KPI BAR
+===================================================================== */
+function updateKPIs(rows){
+    let total=0,catSet=new Set(),brandSet=new Set();
+    rows.forEach(r=>{
+        total+=measureCol?convertVal(r.rowData[measureCol.index],measureCol.index):1;
+        if(dimCol1){let k=r.rowData[dimCol1.index];k=(k===''||k===null||k===undefined)?'(Blank)':k.toString().trim();catSet.add(k);}
+        if(brandCol){let b=r.rowData[brandCol.index];b=(b===''||b===null||b===undefined)?'(Blank)':b.toString().trim();if(b&&b!=='(Blank)')brandSet.add(b);}
+    });
+    document.getElementById('kpiTotal').innerText=fmt(total);
+    document.getElementById('kpiCats').innerText=fmtI(catSet.size);
+    document.getElementById('kpiBrands').innerText=fmtI(brandSet.size);
+}
+
+/* =====================================================================
+   AGGREGATION
+===================================================================== */
+function aggregateRows(rows,dimCol,measCol,agg){
+    const map=new Map();
+    rows.forEach(r=>{
+        let k=dimCol?r.rowData[dimCol.index]:'All';
+        if(k instanceof Date)k=k.toLocaleDateString('en-GB');
+        k=(k===''||k===null||k===undefined)?'(Blank)':k.toString().trim();
+        const v=measCol?convertVal(r.rowData[measCol.index],measCol.index):1;
+        if(!map.has(k))map.set(k,{key:k,sum:0,count:0});
+        const o=map.get(k);o.sum+=v;o.count++;
+    });
+    const arr=[...map.values()].map(o=>({...o,avg:o.count?o.sum/o.count:0}));
+    arr.forEach(o=>{o.value=agg==='count'?o.count:agg==='avg'?o.avg:o.sum;});
+    return arr.sort((a,b)=>b.value-a.value);
+}
+
+/* =====================================================================
+   CHART OPTIONS
+===================================================================== */
+function baseOpts(horizontal){
+    const textColor = getComputedStyle(document.documentElement).getPropertyValue('--text-muted').trim()||'#6c757d';
+    const gridColor = getComputedStyle(document.documentElement).getPropertyValue('--border-light').trim()||'#f1f3f5';
+    const tickOpts={font:{size:14},autoSkip:false,maxRotation:0,minRotation:0,crossAlign:'far',color:textColor};
+    return{
+        indexAxis:horizontal?'y':'x',maintainAspectRatio:false,responsive:true,
+        plugins:{
+            legend:{display:!horizontal,position:'bottom',labels:{font:{size:12},boxWidth:14,color:textColor}},
+            tooltip:{callbacks:{label:c=>(c.dataset.label?c.dataset.label+': ':'')+fmt(c.parsed[horizontal?'x':'y'])}}
+        },
+        scales:{
+            x:{ticks:horizontal?{font:{size:12},color:textColor}:tickOpts,grid:{display:horizontal,color:gridColor},min:horizontal?0:undefined},
+            y:{ticks:horizontal?tickOpts:{font:{size:12},color:textColor},grid:{display:!horizontal,color:gridColor}}
+        }
+    };
+}
+
+/* =====================================================================
+   TIME SERIES + FORECAST
+===================================================================== */
+function monthlyKey(d){
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+}
+function buildTimeSeries(rows){
+    if(!dateCol || !measureCol) return [];
+    const map=new Map();
+    rows.forEach(r=>{
+        const d = toDate(r.rowData[dateCol.index]);
+        if(!d) return;
+        const k = monthlyKey(d);
+        const v = convertVal(r.rowData[measureCol.index], measureCol.index);
+        map.set(k, (map.get(k)||0) + v);
+    });
+    return [...map.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([k,v])=>({key:k, value:v}));
+}
+function linearForecast(points, steps){
+    const n = points.length;
+    if(n < 2) return [];
+    let sx=0, sy=0, sxy=0, sxx=0;
+    points.forEach((p,i)=>{ sx+=i; sy+=p.value; sxy+=i*p.value; sxx+=i*i; });
+    const denom = n*sxx - sx*sx;
+    if(denom === 0) return [];
+    const slope = (n*sxy - sx*sy) / denom;
+    const intercept = (sy - slope*sx) / n;
+    const out = [];
+    for(let i=1;i<=steps;i++){
+        out.push({ key: nextMonthKey(points[n-1].key, i), value: Math.max(0, intercept + slope*(n-1+i)) });
+    }
+    return out;
+}
+function nextMonthKey(key, offset){
+    const [y,m] = key.split('-').map(Number);
+    const d = new Date(y, m-1+offset, 1);
+    return monthlyKey(d);
+}
+function renderTimeSeries(rows){
+    if(!dateCol || !measureCol){
+        document.getElementById('tsCard').classList.add('hidden');
+        return;
+    }
+    const data = buildTimeSeries(rows);
+    chartData.ts = data;
+    const showForecast = document.getElementById('forecastToggle').checked;
+    let forecast = [];
+    if(showForecast && data.length >= 3){
+        forecast = linearForecast(data, 3);
+    }
+    chartData.tsForecast = forecast;
+    const labels = [...data.map(o=>o.key), ...forecast.map(o=>o.key)];
+    const actualData = [...data.map(o=>o.value), ...forecast.map(()=>null)];
+    const forecastData = [...data.map(()=>null), ...forecast.map(o=>o.value)];
+    if(forecast.length && data.length){
+        forecastData[data.length-1] = data[data.length-1].value;
+    }
+    if(charts.ts) charts.ts.destroy();
+    const textColor = getComputedStyle(document.documentElement).getPropertyValue('--text-muted').trim()||'#6c757d';
+    const gridColor = getComputedStyle(document.documentElement).getPropertyValue('--border-light').trim()||'#f1f3f5';
+    charts.ts = new Chart(document.getElementById('chartTS'), {
+        type:'line',
+        data:{
+            labels,
+            datasets:[
+                {label:'Revenue', data:actualData, borderColor:'#007bff', backgroundColor:'rgba(0,123,255,0.12)', fill:true, tension:0.25, pointRadius:3, pointHoverRadius:5, borderWidth:2},
+                {label:'Forecast', data:forecastData, borderColor:'#ff6b35', backgroundColor:'rgba(255,107,53,0.08)', borderDash:[6,4], fill:false, tension:0.25, pointRadius:3, pointHoverRadius:5, borderWidth:2}
+            ]
+        },
+        options:{
+            maintainAspectRatio:false, responsive:true,
+            interaction:{mode:'index', intersect:false},
+            plugins:{
+                legend:{display:true, position:'top', labels:{font:{size:11}, boxWidth:12, color:textColor}},
+                tooltip:{callbacks:{label:c => c.dataset.label+': '+fmt(c.parsed.y)}}
+            },
+            scales:{
+                x:{ticks:{font:{size:11}, color:textColor, maxRotation:0, autoSkip:true, maxTicksLimit:18}, grid:{display:false}},
+                y:{ticks:{font:{size:11}, color:textColor, callback:v=>nfCompact.format(v)}, grid:{color:gridColor}}
+            }
+        }
+    });
+}
+
+/* =====================================================================
+   CHARTS — OVERVIEW
+===================================================================== */
+function updateCharts(rows){
+    const meas=measureCol,measName=meas?meas.name:'Records';
+
+    if(dimCol1){
+        const data=aggregateRows(getCFRows(rows,'bar'),dimCol1,meas,'sum');
+        chartData.bar=data;
+        const suffix=isExcludedFromConversion(measName)?'':` (${currentCurrency})`;
+        const cleanName=measName.replace(/^Total\s+/i,'');
+        document.getElementById('barTitle').innerText=`Alimentation Total ${cleanName} by ${dimCol1.name}${suffix}`;
+        const labels=data.map(o=>o.key.length>28?o.key.slice(0,28)+'…':o.key);
+        const cf=crossFilter.filters['bar'];
+        const bg=data.map(o=>(cf&&cf.values.includes(o.key))||(crossFilter.filters['categoryTable']&&crossFilter.filters['categoryTable'].values.includes(o.key))?'#ff6b35':'#007bff');
+        const inner=document.getElementById('barChartInner');
+        const barCard = document.getElementById('barChartContainer').closest('.widget-card');
+        const focused = barCard && barCard.classList.contains('focused');
+        const barContainerEl = document.getElementById('barChartContainer');
+        const barContainerH = (barContainerEl && barContainerEl.clientHeight) || 400;
+        inner.style.height = focused
+            ? 'calc(100vh - 140px)'
+            : Math.max(barContainerH, data.length*22 + 44) + 'px';
+        if(charts.bar)charts.bar.destroy();
+        const opts=baseOpts(true);
+        charts.bar=new Chart(document.getElementById('chartBar'),{type:'bar',data:{labels,datasets:[{label:measName+suffix,data:data.map(o=>o.value),backgroundColor:bg,borderRadius:4,barPercentage:0.9,categoryPercentage:0.95}]},
+            options:{...opts,maintainAspectRatio:false,layout:{padding:{right:45}},
+                plugins:{...opts.plugins,tooltip:{...opts.plugins.tooltip,callbacks:{...opts.plugins.tooltip.callbacks,title:items=>(chartData.bar[items[0].dataIndex]||{}).key||''}},
+                    datalabels:{display:true,color:getComputedStyle(document.documentElement).getPropertyValue('--text-muted').trim()||'#1a3a6e',anchor:'end',align:'end',clamp:true,clip:false,font:{size:10,weight:'bold'},formatter:v=>nfCompact.format(v)}},
+                onClick:(evt,elements)=>{
+                    if(!elements.length){if(crossFilter.filters['bar']){clearSourceCrossFilter('bar');}return;}
+                    const item=chartData.bar[elements[0].index];if(!item)return;
+                    const multi=!!(evt.native&&(evt.native.ctrlKey||evt.native.metaKey||evt.native.shiftKey));
+                    setCrossFilter('bar',dimCol1.index,item.key,dimCol1.name,multi);
+                }}});
+    }
+
+    if(dimCol2){
+        const all=aggregateRows(getCFRows(rows,'pie'),dimCol2,meas,'sum');
+        const top=all.slice(0,8);
+        const restSum=all.slice(8).reduce((s,o)=>s+o.value,0);
+        if(restSum>0)top.push({key:'Others',value:restSum,count:0});
+        chartData.pie=top;
+        const suffix=isExcludedFromConversion(measName)?'':` (${currentCurrency})`;
+        document.getElementById('pieTitle').innerText=`${measName} Share by ${dimCol2.name}${suffix}`;
+        if(charts.pie)charts.pie.destroy();
+        const cfp=crossFilter.filters['pie'];
+        charts.pie=new Chart(document.getElementById('chartPie'),{type:'doughnut',
+            data:{labels:top.map(o=>o.key.length>20?o.key.slice(0,20)+'…':o.key),
+                datasets:[{data:top.map(o=>o.value),backgroundColor:top.map((o,i)=>(cfp&&cfp.values.includes(o.key))?'#ff6b35':PALETTE[i%PALETTE.length]),borderWidth:1,borderColor:getComputedStyle(document.documentElement).getPropertyValue('--panel').trim()||'#fff'}]},
+            options:{maintainAspectRatio:false,cutout:'58%',
+                onClick:(evt,elements)=>{
+                    if(!elements.length){if(crossFilter.filters['pie'])clearSourceCrossFilter('pie');return;}
+                    const item=chartData.pie[elements[0].index];if(!item||item.key==='Others')return;
+                    const multi=!!(evt.native&&(evt.native.ctrlKey||evt.native.metaKey||evt.native.shiftKey));
+                    setCrossFilter('pie',dimCol2.index,item.key,dimCol2.name,multi);
+                },
+                plugins:{legend:{position:'right',labels:{font:{size:11},boxWidth:12,color:getComputedStyle(document.documentElement).getPropertyValue('--text-muted').trim()||'#6c757d'}},tooltip:{callbacks:{label:c=>c.label+': '+fmt(c.parsed)}}}}});
+    }
+
+    if(meas&&brandCol){
+        const allData=aggregateRows(getCFRows(rows,'top'),brandCol,meas,'sum');
+        const data=filterBrandData(allData);
+        chartData.top=data;
+        const suffix=isExcludedFromConversion(measName)?'':` (${currentCurrency})`;
+        const viewLabel=brandView==='top5'?' (Top 5)':brandView==='bot5'?' (Bottom 5)':'';
+        document.getElementById('topTitle').innerText=`Total Revenue by Brands${viewLabel}${suffix}`;
+        const labels=data.map(o=>o.key.length>22?o.key.slice(0,22)+'…':o.key);
+        const cft=crossFilter.filters['top'];
+        const bg=data.map(o=>(cft&&cft.values.includes(o.key))?'#ff6b35':'#28a745');
+        const inner=document.getElementById('topChartInner');
+        const topCard = document.getElementById('topChartContainer').closest('.widget-card');
+        const focused = topCard && topCard.classList.contains('focused');
+        const topContainerEl = document.getElementById('topChartContainer');
+        const topContainerH = (topContainerEl && topContainerEl.clientHeight) || 400;
+        inner.style.height = focused
+            ? 'calc(100vh - 140px)'
+            : Math.max(topContainerH, data.length*19 + 37) + 'px';
+        if(charts.top)charts.top.destroy();
+        const opts=baseOpts(true);
+        charts.top=new Chart(document.getElementById('chartTop'),{type:'bar',data:{labels,datasets:[{label:measName+suffix,data:data.map(o=>o.value),backgroundColor:bg,borderRadius:4,barPercentage:0.85,categoryPercentage:0.9}]},
+            options:{...opts,maintainAspectRatio:false,layout:{padding:{right:45}},
+                plugins:{...opts.plugins,tooltip:{...opts.plugins.tooltip,callbacks:{...opts.plugins.tooltip.callbacks,title:items=>(chartData.top[items[0].dataIndex]||{}).key||''}},
+                    datalabels:{display:true,color:'#1e7e34',anchor:'end',align:'end',clamp:true,clip:false,font:{size:10,weight:'bold'},formatter:v=>nfCompact.format(v)}},
+                onClick:(evt,elements)=>{
+                    if(!elements.length){if(crossFilter.filters['top'])clearSourceCrossFilter('top');return;}
+                    const item=chartData.top[elements[0].index];if(!item)return;
+                    const multi=!!(evt.native&&(evt.native.ctrlKey||evt.native.metaKey||evt.native.shiftKey));
+                    setCrossFilter('top',brandCol.index,item.key,brandCol.name,multi);
+                }}});
+    }
+
+    renderCategoryBrandTable(rows);
+    renderTimeSeries(rows);
+}
+
+/* =====================================================================
+   CATEGORY TABLE (Overview tab)
+===================================================================== */
+function renderCategoryBrandTable(rows){
+    const tableEl=document.getElementById('categoryBrandTable');
+    if(!tableEl||!dimCol1) return;
+    const filtered=getCFRows(rows,'categoryTable');
+    const map=new Map();
+    filtered.forEach(r=>{
+        let k=r.rowData[dimCol1.index];k=(k===''||k===null||k===undefined)?'(Blank)':k.toString().trim();
+        if(!map.has(k))map.set(k,{key:k,sum:0,profitSum:0,brands:new Set()});
+        const o=map.get(k);
+        o.sum+=measureCol?convertVal(r.rowData[measureCol.index],measureCol.index):0;
+        if(profitCol)o.profitSum+=convertVal(r.rowData[profitCol.index],profitCol.index);
+        if(brandCol){let b=r.rowData[brandCol.index];b=(b===''||b===null||b===undefined)?'(Blank)':b.toString().trim();o.brands.add(b);}
+    });
+    const data=[...map.values()].sort((a,b)=>b.sum-a.sum);
+    const total=data.reduce((s,o)=>s+o.sum,0)||1;
+    const suffix=isExcludedFromConversion(measureCol?measureCol.name:'')?'':`(${currentCurrency})`;
+
+    const abcList = classifyABC(data.map(o=>({value:o.sum})), 'value');
+    const abcMap = {};
+    data.forEach((o,i)=>{ abcMap[o.key] = abcList[i].abc; });
+
+    let html=`<thead><tr>
+        <th>${escapeHtml(dimCol1.name)}</th>
+        <th style="text-align:right">Revenue ${suffix}</th>`;
+    if(profitCol)html+=`<th style="text-align:right">Gross Profit ${suffix}</th><th style="text-align:right">Gross Profit %</th>`;
+    html+=`<th>% Share</th><th style="text-align:right">Brands</th></tr></thead><tbody>`;
+
+    data.forEach(o=>{
+        const pct=o.sum/total*100;
+        const cfCat=crossFilter.filters['categoryTable'];
+        const isSelected=cfCat&&cfCat.values.includes(o.key);
+        const rowStyle=isSelected?'background:rgba(255,193,7,.18);cursor:pointer;':'cursor:pointer;';
+        const marginPct=o.sum>0?(o.profitSum/o.sum*100):0;
+        const marginColor=marginPct>=20?'#28a745':marginPct>=10?'#fd7e14':'#dc3545';
+
+        html+=`<tr style="${rowStyle}" tabindex="0" onclick="handleCategoryTableClick(event,'${escapeHtml(o.key).replace(/'/g,"\\'")}')">
+            <td>${abcBadge(abcMap[o.key])}${escapeHtml(o.key)}</td>
+            <td class="num-cell" title="${fmt(o.sum)}">${nfCompact.format(o.sum)}</td>`;
+        if(profitCol){
+            html+=`<td class="num-cell" title="${fmt(o.profitSum)}">${nfCompact.format(o.profitSum)}</td>
+                   <td class="num-cell" style="color:${marginColor};font-weight:700;">${marginPct.toFixed(3)}%</td>`;
+        }
+        html+=`<td><div class="pct-bar"><span style="width:${Math.min(100,Math.max(0,pct)).toFixed(1)}%"></span></div><small>${pct.toFixed(1)}%</small></td>
+               <td class="num-cell">${fmtI(o.brands.size)}</td></tr>`;
+    });
+    html+=`</tbody>`;
+    tableEl.innerHTML=html;
+    makeClickablesAccessible();
+}
+function handleCategoryTableClick(evt,key){
+    const multi=!!(evt.ctrlKey||evt.metaKey||evt.shiftKey);
+    setCrossFilter('categoryTable',dimCol1.index,key,dimCol1.name,multi);
+}
+
+/* =====================================================================
+   PROFITABILITY TAB
+===================================================================== */
+function aggregateProfit(rows, col){
+    if(!col) return [];
+    const map = new Map();
+    rows.forEach(r => {
+        let k = r.rowData[col.index];
+        k = (k===''||k===null||k===undefined) ? '(Blank)' : k.toString().trim();
+        const rev = convertVal(r.rowData[measureCol.index], measureCol.index);
+        const prf = profitCol ? convertVal(r.rowData[profitCol.index], profitCol.index) : 0;
+        if(!map.has(k)) map.set(k, {key:k, rev:0, prf:0});
+        const o = map.get(k); o.rev += rev; o.prf += prf;
+    });
+    return [...map.values()]
+        .map(o => ({...o, margin: o.rev > 0 ? (o.prf / o.rev * 100) : 0}))
+        .sort((a, b) => b.rev - a.rev);
+}
+
+function renderProfitSubBar(allRows){
+    const bar = document.getElementById('profitSubBar');
+    if(!bar) return;
+    if(!subFamilyCol){
+        bar.style.display = 'none';
+        return;
+    }
+    bar.style.display = 'flex';
+    const agg = aggregateProfit(allRows, subFamilyCol);
+    const active = profitFilter.selectedSubs;
+    let html = '<span class="profit-sub-bar-label">Sub Family:</span>';
+    html += `<button class="profit-sub-btn${active.length === 0 ? ' active' : ''}" onclick="clearProfitSubFilter();" title="Show all categories">All</button>`;
+    agg.forEach(o => {
+        const isActive = active.includes(o.key);
+        const shortName = o.key.length > 26 ? o.key.slice(0, 26) + '…' : o.key;
+        const safeKey = escapeHtml(o.key).replace(/'/g, "\\'");
+        html += `<button class="profit-sub-btn${isActive ? ' active' : ''}" title="${escapeHtml(o.key)} — ${nfCompact.format(o.rev)} ${currentCurrency}" onclick="setProfitSubTab('${safeKey}')">${escapeHtml(shortName)}</button>`;
+    });
+    bar.innerHTML = html;
+}
+
+function renderProfitCategoriesGrid(rows){
+    const grid = document.getElementById('catRevenueGrid');
+    if(!grid) return;
+    if(!dimCol1){
+        grid.innerHTML = '<p style="color:var(--text-dim);padding:20px;">No category column detected.</p>';
+        return;
+    }
+    const all = aggregateProfit(rows, dimCol1);
+    let list = all;
+    if(profitRank === 'top5')      list = all.slice(0, 5);
+    else if(profitRank === 'bot5') list = all.slice(-5).reverse();
+
+    const abcList = classifyABC(all.map(o=>({value:o.rev})), 'value');
+    const abcMap = {};
+    all.forEach((o,i)=>{ abcMap[o.key] = abcList[i].abc; });
+
+    const suffix   = `(${currentCurrency})`;
+    const maxRev   = all.length ? all[0].rev : 1;
+    const selArr   = profitFilter.selectedCats;
+
+    grid.innerHTML = '';
+    const CHUNK = 15;
+
+    for(let start = 0; start < list.length; start += CHUNK){
+        const chunk = list.slice(start, start + CHUNK);
+        const colEl = document.createElement('div');
+        colEl.className = 'cat-rev-col';
+
+        const hdr = document.createElement('div');
+        hdr.className = 'cat-col-header';
+        hdr.innerHTML = `<span>#${start + 1}–${Math.min(start + CHUNK, list.length)}</span>`
+                      + `<span class="cat-col-rev">Rev ${suffix}</span>`;
+        colEl.appendChild(hdr);
+
+        chunk.forEach(o => {
+            const isSelected = selArr.includes(o.key);
+            const barPct     = maxRev > 0 ? Math.max(2, Math.min(100, o.rev / maxRev * 100)) : 0;
+            const marginColor = o.margin >= 20 ? '#28a745' : o.margin >= 10 ? '#fd7e14' : '#dc3545';
+            const abc = abcMap[o.key] || 'C';
+
+            const row = document.createElement('div');
+            row.className = 'profit-cat-row' + (isSelected ? ' selected' : '');
+            row.tabIndex = 0;
+            row.title = `${o.key} [${abc}]\nRevenue: ${fmt(o.rev)} ${currentCurrency}`
+                      + (profitCol ? `\nGross Profit: ${fmt(o.prf)}\nGross Profit %: ${o.margin.toFixed(3)}%` : '');
+            row.innerHTML = `
+                <div class="cat-mini-line">
+                    <span class="cat-mini-name">${abcBadge(abc)}${escapeHtml(o.key)}</span>
+                    <span class="cat-mini-val">${nfCompact.format(o.rev)}</span>
+                </div>
+                <div class="cat-mini-barline">
+                    <div class="cat-mini-bar"><span style="width:${barPct.toFixed(1)}%"></span></div>
+                    ${profitCol ? `<span class="cat-mini-margin" style="color:${marginColor}">${o.margin.toFixed(3)}%</span>` : ''}
+                </div>`;
+            row.addEventListener('click', evt => {
+                const multi = !!(evt.ctrlKey || evt.metaKey || evt.shiftKey);
+                toggleProfitCat(o.key, multi);
+            });
+            row.addEventListener('keydown', evt => {
+                if(evt.key === 'Enter' || evt.key === ' '){ evt.preventDefault(); row.click(); }
+            });
+            colEl.appendChild(row);
+        });
+        grid.appendChild(colEl);
+    }
+}
+
+function renderProfitTab(rows){
+    if(!measureCol){
+        document.getElementById('catRevenueGrid').innerHTML='<p style="color:var(--text-dim);padding:20px;">No measure column detected.</p>';
+        return;
+    }
+    document.getElementById('profitCurrLabel').textContent = `(${currentCurrency})`;
+    renderProfitSubBar(rows);
+
+    let baseRows = rows;
+    if(profitFilter.selectedSubs.length > 0 && subFamilyCol){
+        baseRows = baseRows.filter(r => {
+            let s = r.rowData[subFamilyCol.index];
+            s = (s===''||s===null||s===undefined) ? '(Blank)' : s.toString().trim();
+            return profitFilter.selectedSubs.includes(s);
+        });
+    }
+    renderProfitCategoriesGrid(baseRows);
+
+    let filteredRows = baseRows;
+    if(profitFilter.selectedCats.length > 0 && dimCol1){
+        filteredRows = filteredRows.filter(r => {
+            let cat = r.rowData[dimCol1.index];
+            cat = (cat===''||cat===null||cat===undefined) ? '(Blank)' : cat.toString().trim();
+            return profitFilter.selectedCats.includes(cat);
+        });
+    }
+
+    const brandMap = new Map();
+    filteredRows.forEach(r => {
+        let k = brandCol ? r.rowData[brandCol.index] : 'All';
+        k = (k===''||k===null||k===undefined)?'(Blank)':k.toString().trim();
+        const rev = convertVal(r.rowData[measureCol.index], measureCol.index);
+        const prf = profitCol ? convertVal(r.rowData[profitCol.index], profitCol.index) : 0;
+        const cat = dimCol1 ? ((r.rowData[dimCol1.index]||'').toString().trim()||'(Blank)') : '';
+        if(!brandMap.has(k)) brandMap.set(k, {key:k, rev:0, prf:0, cat});
+        const o = brandMap.get(k); o.rev+=rev; o.prf+=prf;
+    });
+    const brandData = [...brandMap.values()]
+        .filter(o=>o.rev>0)
+        .map(o=>({...o, margin:o.rev>0?(o.prf/o.rev*100):0}));
+
+    if(!profitCol || !brandCol){
+        document.getElementById('brandMarginTable').innerHTML='<tbody><tr><td style="color:var(--text-dim);padding:12px;">Profit column not detected.</td></tr></tbody>';
+        updateProfitFilterBar();
+        return;
+    }
+
+    renderBrandMarginTable(brandData);
+    updateProfitFilterBar();
+}
+
+/* ---------- Brands by Gross Profit — simple table ---------- */
+function renderBrandMarginTable(brandList){
+    const el = document.getElementById('brandMarginTable');
+    if(!el) return;
+    const suffix = currentCurrency !== 'XAF' ? ` (${currentCurrency})` : '';
+
+    const list = [...brandList];
+    if(brandSort === 'rev'){
+        list.sort((a,b)=>b.rev-a.rev);
+    } else if(brandSort === 'profit'){
+        list.sort((a,b)=>b.prf-a.prf);
+    } else {
+        list.sort((a,b)=>b.margin-a.margin);
+    }
+
+    let html = `<thead><tr>
+        <th style="width:38px;">#</th>
+        <th>Brand</th>
+        <th style="text-align:right">Revenue${suffix}</th>
+        <th style="text-align:right">Gross Profit${suffix}</th>
+        <th style="text-align:right">Gross Profit %</th>
+    </tr></thead><tbody>`;
+
+    if(!list.length){
+        html += `<tr><td colspan="5" style="color:var(--text-dim);padding:10px;">No data</td></tr>`;
+    }
+    list.forEach((o,i)=>{
+        const color = o.margin>=20?'#28a745':o.margin>=10?'#fd7e14':'#dc3545';
+        const isSelected = profitFilter.selectedBrands.includes(o.key);
+        html += `<tr class="profit-brand-row${isSelected?' selected':''}" tabindex="0"
+                    title="${escapeHtml(o.key)}"
+                    onclick="handleProfitBrandClick(event,'${escapeHtml(o.key).replace(/'/g,"\\'")}')">
+            <td style="color:var(--text-dim);font-weight:400;">${i+1}</td>
+            <td>${escapeHtml(o.key.length>32?o.key.slice(0,32)+'…':o.key)}</td>
+            <td class="num-cell">${nfCompact.format(o.rev)}</td>
+            <td class="num-cell">${nfCompact.format(o.prf)}</td>
+            <td class="num-cell" style="color:${color};font-weight:700;">${o.margin.toFixed(3)}%</td>
+        </tr>`;
+    });
+    html += `</tbody>`;
+    el.innerHTML = html;
+}
+
+function handleProfitBrandClick(evt, key) {
+    const multi = !!(evt.ctrlKey || evt.metaKey || evt.shiftKey);
+    toggleProfitBrand(key, multi);
+}
+
+/* =====================================================================
+   WHAT-IF SIMULATOR
+===================================================================== */
+function setWhatIfMode(m){
+    whatIfMode = m;
+    document.getElementById('wModeSimple').classList.toggle('active', m==='simple');
+    document.getElementById('wModeElastic').classList.toggle('active', m==='elastic');
+    document.getElementById('whatIfElasticWrap').style.display = m === 'elastic' ? '' : 'none';
+    renderWhatIf();
+}
+
+function setWhatIfQuadFilter(q){
+    whatIfQuadFilter = q;
+    renderWhatIf();
+}
+
+function clearWhatIfSubs(){
+    whatIfSelectedSubs = [];
+    whatIfTargetUserSet = false;
+    renderWhatIf();
+    renderSubfamilyRibbon(lastVisible);
+}
+function clearWhatIfBrands(){
+    whatIfSelectedBrands = [];
+    whatIfTargetUserSet = false;
+    renderWhatIf();
+}
+function resetWhatIf(){
+    whatIfSelectedSubs = [];
+    whatIfSelectedBrands = [];
+    whatIfMode = 'simple';
+    whatIfQuadFilter = 'all';
+    whatIfPClassFilter = 'all';
+    whatIfTargetUserSet = false;
+    document.getElementById('whatIfMargin').value = 20;
+    document.getElementById('whatIfMarginInput').value = 20;
+    document.getElementById('whatIfElasticity').value = 2;
+    document.getElementById('wModeSimple').classList.add('active');
+    document.getElementById('wModeElastic').classList.remove('active');
+    document.getElementById('whatIfElasticWrap').style.display = 'none';
+    renderWhatIf();
+    renderSubfamilyRibbon(lastVisible);
+    showToast('Simulator inputs reset');
+}
+
+function onWhatIfMarginSlider(){
+    const v = parseFloat(document.getElementById('whatIfMargin').value);
+    document.getElementById('whatIfMarginInput').value = v;
+    whatIfTargetUserSet = true;
+    renderWhatIf();
+}
+function onWhatIfMarginInput(){
+    let v = parseFloat(document.getElementById('whatIfMarginInput').value);
+    if(!isFinite(v)) return;
+    v = Math.max(0, Math.min(60, v));
+    document.getElementById('whatIfMargin').value = v;
+    whatIfTargetUserSet = true;
+    renderWhatIf();
+}
+
+/* Brand-level aggregation */
+function buildBrandAgg(rows){
+    const map = new Map();
+    rows.forEach(r => {
+        let k = brandCol ? r.rowData[brandCol.index] : 'All';
+        k = (k===''||k===null||k===undefined) ? '(Blank)' : k.toString().trim();
+        const rev = measureCol ? convertVal(r.rowData[measureCol.index], measureCol.index) : 0;
+        const prf = profitCol ? convertVal(r.rowData[profitCol.index], profitCol.index) : 0;
+        const vol = volumeCol ? parseVal(r.rowData[volumeCol.index]) : 0;
+        if(!map.has(k)) map.set(k, {key:k, rev:0, prf:0, vol:0});
+        const o = map.get(k); o.rev += rev; o.prf += prf; o.vol += vol;
+    });
+    return [...map.values()]
+        .map(o => ({...o, cogs: o.rev - o.prf, margin: o.rev > 0 ? (o.prf / o.rev * 100) : 0}))
+        .sort((a, b) => b.rev - a.rev);
+}
+
+function buildSubFamilyAgg(rows){
+    if(!subFamilyCol) return [];
+    const map = new Map();
+    rows.forEach(r => {
+        let k = r.rowData[subFamilyCol.index];
+        k = (k===''||k===null||k===undefined) ? '(Blank)' : k.toString().trim();
+        const rev = measureCol ? convertVal(r.rowData[measureCol.index], measureCol.index) : 0;
+        map.set(k, (map.get(k) || 0) + rev);
+    });
+    return [...map.entries()].map(([key, rev]) => ({key, rev})).sort((a, b) => b.rev - a.rev);
+}
+
+function filterRowsBySubs(rows){
+    if(!whatIfSelectedSubs.length || !subFamilyCol) return rows;
+    return rows.filter(r => {
+        let s = r.rowData[subFamilyCol.index];
+        s = (s===''||s===null||s===undefined) ? '(Blank)' : s.toString().trim();
+        return whatIfSelectedSubs.includes(s);
+    });
+}
+function whatIfScopeRows(rows){
+    let r = filterRowsBySubs(rows);
+    if(whatIfSelectedBrands.length && brandCol){
+        r = r.filter(row => {
+            let b = row.rowData[brandCol.index];
+            b = (b===''||b===null||b===undefined) ? '(Blank)' : b.toString().trim();
+            return whatIfSelectedBrands.includes(b);
+        });
+    }
+    return r;
+}
+
+function renderWhatIfCombos(rows){
+    const subSel = document.getElementById('whatIfSubSelect');
+    const brandSel = document.getElementById('whatIfBrandSelect');
+    if(!subSel || !brandSel) return;
+
+    const subs = buildSubFamilyAgg(rows);
+    whatIfSelectedSubs = whatIfSelectedSubs.filter(s => subs.some(o => o.key === s));
+    if(!subFamilyCol){
+        subSel.innerHTML = '<option disabled>No sub family column detected</option>';
+    } else {
+        subSel.innerHTML = subs.map(o =>
+            `<option value="${escapeHtml(o.key)}"${whatIfSelectedSubs.includes(o.key) ? ' selected' : ''}>${escapeHtml(o.key)} — ${nfCompact.format(o.rev)} ${currentCurrency}</option>`
+        ).join('');
+    }
+
+    const brands = buildBrandAgg(filterRowsBySubs(rows));
+    whatIfSelectedBrands = whatIfSelectedBrands.filter(b => brands.some(o => o.key === b));
+    brandSel.innerHTML = brands.map(o =>
+        `<option value="${escapeHtml(o.key)}"${whatIfSelectedBrands.includes(o.key) ? ' selected' : ''}>${escapeHtml(o.key)} — ${nfCompact.format(o.rev)} ${currentCurrency}</option>`
+    ).join('');
+}
+
+function onWhatIfSubChange(){
+    whatIfSelectedSubs = [...document.getElementById('whatIfSubSelect').selectedOptions].map(o => o.value);
+    whatIfTargetUserSet = false;
+    renderWhatIf();
+    renderSubfamilyRibbon(lastVisible);
+}
+function onWhatIfBrandChange(){
+    whatIfSelectedBrands = [...document.getElementById('whatIfBrandSelect').selectedOptions].map(o => o.value);
+    whatIfTargetUserSet = false;
+    renderWhatIf();
+}
+function toggleWhatIfBrand(key){
+    const i = whatIfSelectedBrands.indexOf(key);
+    if(i >= 0) whatIfSelectedBrands.splice(i, 1);
+    else whatIfSelectedBrands.push(key);
+    whatIfTargetUserSet = false;
+    renderWhatIf();
+}
+
+function updateQuadLegendActive(){
+    const legend = document.getElementById('whatIfQuadLegend');
+    if(legend) legend.querySelectorAll('.ql').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.quad === whatIfQuadFilter);
+    });
+    const pl = document.getElementById('whatIfPClassLegend');
+    if(pl) pl.querySelectorAll('.ql').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.pclass === whatIfPClassFilter);
+    });
+}
+
+function renderWhatIfBrandCards(scopeBrands, globalBrands){
+    const wrap = document.getElementById('whatIfBrandCards');
+    if(!wrap) return;
+    if(!scopeBrands.length){
+        wrap.innerHTML = '<p style="color:var(--text-dim);font-size:11px;padding:8px 0;">No brands in the current scope.</p>';
+        updateQuadLegendActive();
+        return;
+    }
+
+    const globalTotalProfit = globalBrands.reduce((s,o)=>s+o.prf, 0);
+    const denom             = globalTotalProfit !== 0 ? globalTotalProfit : 1;
+    const medianRev         = median(globalBrands.map(o=>o.rev));
+    const medianProfitShare = median(globalBrands.map(o => (o.prf / denom) * 100));
+
+    const enriched = scopeBrands.map(o => {
+        const profitShare = (o.prf / denom) * 100;
+        const q = classifyQuadrant(o.rev, profitShare, medianRev, medianProfitShare);
+        const pclass = classifyProfitABCD(o.margin);
+        return {...o, profitShare, quad: q.quad, quadLabel: q.quadLabel, pclass};
+    });
+
+    const visible = enriched.filter(o =>
+        (whatIfQuadFilter === 'all'   || o.quad   === whatIfQuadFilter) &&
+        (whatIfPClassFilter === 'all' || o.pclass === whatIfPClassFilter)
+    );
+
+    if(!visible.length){
+        wrap.innerHTML = `<p style="color:var(--text-dim);font-size:11px;padding:8px 0;">No brands match the current filters.</p>`;
+        updateQuadLegendActive();
+        return;
+    }
+
+    let html = '';
+    visible.forEach(o => {
+        const sel = whatIfSelectedBrands.includes(o.key);
+        const safe = escapeHtml(o.key).replace(/'/g, "\\'");
+        const marginCls  = o.margin > 0 ? 'positive' : 'negative';
+        const marginIcon = o.margin > 0 ? '▲' : '▼';
+        const shareCls   = o.profitShare > 0 ? 'positive' : (o.profitShare < 0 ? 'negative' : '');
+        const pclassLabel = { A:'Class A', B:'Class B', C:'Class C', D:'Class D', E:'Drain Profit' }[o.pclass] || ('Class '+o.pclass);
+
+        html += `<div class="whatif-brand-card${sel ? ' selected' : ''}" tabindex="0"
+                     title="${o.quadLabel} · Profit class ${o.pclass} · Profit share of ENTIRE dataset: ${o.profitShare.toFixed(2)}% · Click to include / exclude"
+                     onclick="toggleWhatIfBrand('${safe}')">
+            <div class="whatif-brand-name">
+                <span class="bn-text">${escapeHtml(o.key)}</span>
+                <span class="brand-margin ${marginCls}">${marginIcon} ${o.margin.toFixed(3)}%</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:4px;margin-bottom:5px;flex-wrap:wrap;">
+                <button class="whatif-quad-tag quad-${o.quad}" style="margin-bottom:0;"
+                        onclick="event.stopPropagation();setWhatIfQuadFilter('${o.quad}')"
+                        title="Filter by ${o.quadLabel}">${o.quadLabel}</button>
+                <button class="pclass-tag pclass-tag-${o.pclass}"
+                        onclick="event.stopPropagation();setWhatIfPClassFilter('${o.pclass}')"
+                        title="Profit class ${o.pclass} · click to filter">${pclassLabel}</button>
+            </div>
+            <div class="whatif-metrics">
+                <div class="whatif-metric"><span class="lbl">Volume</span><span class="val">${volumeCol ? fmtI(o.vol) : '—'}</span></div>
+                <div class="whatif-metric"><span class="lbl">Revenue</span><span class="val">${nfCompact.format(o.rev)}</span></div>
+                <div class="whatif-metric"><span class="lbl">COGS</span><span class="val">${nfCompact.format(o.cogs)}</span></div>
+                <div class="whatif-metric"><span class="lbl">Profit</span><span class="val">${nfCompact.format(o.prf)}</span></div>
+                <div class="whatif-metric full">
+                    <span class="lbl">Profit share (entire dataset)</span>
+                    <span class="val ${shareCls}">${o.profitShare.toFixed(2)}%</span>
+                </div>
+            </div>
+        </div>`;
+    });
+    wrap.innerHTML = html;
+    updateQuadLegendActive();
+    makeClickablesAccessible();
+}
+
+/* =====================================================================
+   WHAT-IF — Grouped items (brand × description)
+===================================================================== */
+function groupByBrandDesc(rows){
+    const grpCol = descCol || itemCol || brandCol;
+    if(!grpCol) return { items: [], grpCol: null };
+    const map = new Map();
+    rows.forEach(r => {
+        let d = r.rowData[grpCol.index];
+        d = (d===''||d===null||d===undefined) ? '(Blank)' : d.toString().trim();
+        let b = brandCol ? r.rowData[brandCol.index] : '';
+        b = (b===''||b===null||b===undefined) ? '' : b.toString().trim();
+        const composite = b ? b + '||' + d : d;
+        const rev = convertVal(r.rowData[measureCol.index], measureCol.index);
+        const prf = profitCol ? convertVal(r.rowData[profitCol.index], profitCol.index) : 0;
+        const vol = volumeCol ? parseVal(r.rowData[volumeCol.index]) : 0;
+        if(!map.has(composite)) map.set(composite, {key:d, brand:b, rev:0, prf:0, vol:0});
+        const o = map.get(composite);
+        o.rev += rev; o.prf += prf; o.vol += vol;
+    });
+    const items = [...map.values()].filter(o => o.vol > 0);
+    return { items, grpCol };
+}
+
+/* Simple mode — COGS rebalancing with LOCKED items */
+function buildCogsTableHtml(rows, targetMargin){
+    if(!measureCol || !volumeCol) return '';
+    const { items, grpCol } = groupByBrandDesc(rows);
+    if(!grpCol) return '';
+
+    const baseItems = items.map(o => {
+        const oldCogs = o.rev - o.prf;
+        const oldAvg  = o.vol > 0 ? oldCogs / o.vol : 0;
+        const locked  = isLockedFromRebalance(o.key);
+        return {...o, oldCogs, oldAvg, locked};
+    });
+
+    const lockedItems   = baseItems.filter(o => o.locked);
+    const unlockedItems = baseItems.filter(o => !o.locked);
+    const lockedCogs    = lockedItems.reduce((s,o) => s + o.oldCogs, 0);
+    const unlockedOld   = unlockedItems.reduce((s,o) => s + o.oldCogs, 0);
+    const totalRev      = baseItems.reduce((s,o) => s + o.rev, 0);
+    const targetTotalCogs = totalRev * (1 - targetMargin / 100);
+    const targetUnlocked  = targetTotalCogs - lockedCogs;
+    const scaleFactor     = unlockedOld > 0 ? Math.max(0, targetUnlocked / unlockedOld) : 1;
+
+    const mapped = baseItems.map(o => {
+        let newCogs, newAvg, deltaAvg;
+        if(o.locked){
+            newCogs  = o.oldCogs;
+            newAvg   = o.oldAvg;
+            deltaAvg = 0;
+        } else {
+            newCogs  = o.oldCogs * scaleFactor;
+            newAvg   = o.vol > 0 ? newCogs / o.vol : 0;
+            deltaAvg = newAvg - o.oldAvg;
+        }
+        return {...o, newCogs, newAvg, deltaAvg};
+    }).sort((a,b) => {
+        if(a.locked !== b.locked) return a.locked ? -1 : 1;
+        const bc = (a.brand||'').localeCompare(b.brand||'', undefined, {numeric:true, sensitivity:'base'});
+        if(bc) return bc;
+        return b.rev - a.rev;
+    });
+
+    if(!mapped.length){
+        whatIfTableData = { headers: [], rows: [], title: 'WhatIf_COGS' };
+        return '';
+    }
+    const CAP = 500;
+    const shown = mapped.slice(0, CAP);
+
+    whatIfTableData = {
+        headers: ['Brand','Description','Volume','Old Avg Cost','Est. Avg Cost','Rebalancing COGS','Locked','Revenue'],
+        rows: shown.map(o => [o.brand||'', o.key, o.vol, o.oldAvg, o.newAvg, o.deltaAvg, o.locked ? 'YES' : 'NO', o.rev]),
+        title: 'WhatIf_COGS_Rebalancing'
+    };
+
+    const lockedCount = lockedItems.length;
+    const subNote = lockedCount > 0
+        ? `${lockedCount} item${lockedCount>1?'s':''} locked (desc starts with "<b>egtc malabo</b>") — no cost rebalance`
+        : `No locked items in this scope`;
+
+    let html = `
+        <div id="whatIfTableCard" class="widget-card whatif-table-embed">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+                <h3 style="margin:0;border:none;padding:0;font-size:13px;color:var(--text-muted);">🧾 Description-level COGS Rebalancing</h3>
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                    <span style="font-size:10px;color:var(--text-dim);">Fixed revenue &amp; fixed volume · target margin ${targetMargin.toFixed(3)}% · ${currentCurrency} · ${subNote}</span>
+                    <button class="btn-ghost" onclick="exportWhatIfTable()" title="Export table as Excel">⬇ Export</button>
+                    <button class="card-focus-btn" style="position:static;opacity:1;width:auto;height:auto;padding:4px 9px;font-size:11px;" onclick="focusCard(this)" title="Fullscreen">⛶</button>
+                </div>
+            </div>
+            <div id="whatIfTableWrap" style="max-height:420px;overflow-y:auto;border:1px solid var(--border-light);border-radius:6px;">
+            <table class="mini-table cogs-table" style="width:100%;">
+                <thead><tr>
+                    <th>Brand</th>
+                    <th>Description</th>
+                    <th style="text-align:right">Volume</th>
+                    <th style="text-align:right">Old Avg Cost</th>
+                    <th style="text-align:right">Est. Avg Cost</th>
+                    <th style="text-align:right">Rebalancing COGS</th>
+                </tr></thead>
+                <tbody>`;
+
+    shown.forEach(o => {
+        const dCls  = o.deltaAvg > 0 ? 'delta-up' : (o.deltaAvg < 0 ? 'delta-dn' : '');
+        const arrow = o.deltaAvg > 0 ? '▲' : o.deltaAvg < 0 ? '▼' : '–';
+        const lockTag = o.locked ? '<span class="lock-icon" title="Locked — not rebalanced">🔒</span>' : '';
+        html += `<tr title="Revenue: ${fmt(o.rev)} ${currentCurrency} · Old COGS: ${fmt(o.oldCogs)} · Target COGS: ${fmt(o.newCogs)}${o.locked?' · LOCKED':''}">
+            <td style="color:var(--text-muted);font-weight:400;">${escapeHtml(o.brand || '—')}</td>
+            <td>${lockTag}${escapeHtml(o.key)}</td>
+            <td class="num-cell">${fmtI(o.vol)}</td>
+            <td class="num-cell">${fmt(o.oldAvg)}</td>
+            <td class="num-cell">${fmt(o.newAvg)}</td>
+            <td class="num-cell ${dCls}">${arrow} ${fmt(Math.abs(o.deltaAvg))}</td>
+        </tr>`;
+    });
+
+    html += `</tbody></table></div>`;
+    if(mapped.length > CAP){
+        html += `<div style="font-size:10px;color:var(--text-dim);padding:4px 0;">Showing first ${CAP} of ${mapped.length} description rows</div>`;
+    }
+    html += `</div>`;
+    return html;
+}
+
+/* Elasticity mode — Price & Volume elasticity with LOCKED items */
+function buildElasticityTableHtml(rows, targetMargin, volumeChangePct){
+    if(!measureCol || !volumeCol) return '';
+    const { items, grpCol } = groupByBrandDesc(rows);
+    if(!grpCol) return '';
+
+    const mapped = items.map(o => {
+        const avgPrice     = o.vol > 0 ? o.rev / o.vol : 0;
+        const cogsPerUnit  = o.vol > 0 ? (o.rev - o.prf) / o.vol : 0;
+        const locked       = isLockedFromRebalance(o.key);
+        let estVolume, estAvgPrice, deltaPrice;
+        if(locked){
+            estVolume    = o.vol;
+            estAvgPrice  = avgPrice;
+            deltaPrice   = 0;
+        } else {
+            estVolume    = o.vol * (1 + volumeChangePct);
+            estAvgPrice  = cogsPerUnit / (1 - targetMargin / 100);
+            deltaPrice   = estAvgPrice - avgPrice;
+        }
+        return {...o, avgPrice, cogsPerUnit, estVolume, estAvgPrice, deltaPrice, locked};
+    }).sort((a,b) => {
+        if(a.locked !== b.locked) return a.locked ? -1 : 1;
+        const bc = (a.brand||'').localeCompare(b.brand||'', undefined, {numeric:true, sensitivity:'base'});
+        if(bc) return bc;
+        return b.rev - a.rev;
+    });
+
+    if(!mapped.length){
+        whatIfTableData = { headers: [], rows: [], title: 'WhatIf_Elasticity' };
+        return '';
+    }
+    const CAP = 500;
+    const shown = mapped.slice(0, CAP);
+
+    whatIfTableData = {
+        headers: ['Brand','Description','Volume','Est. Volume','Avg Price','Est. Avg Price','Delta Price','Locked'],
+        rows: shown.map(o => [o.brand||'', o.key, o.vol, o.estVolume, o.avgPrice, o.estAvgPrice, o.deltaPrice, o.locked ? 'YES' : 'NO']),
+        title: 'WhatIf_Elasticity'
+    };
+
+    const lockedCount = mapped.filter(o=>o.locked).length;
+    const subNote = lockedCount > 0
+        ? `${lockedCount} item${lockedCount>1?'s':''} locked (desc starts with "<b>egtc malabo</b>") — no price/volume move`
+        : `No locked items in this scope`;
+
+    let html = `
+        <div id="whatIfTableCard" class="widget-card whatif-table-embed">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+                <h3 style="margin:0;border:none;padding:0;font-size:13px;color:var(--text-muted);">📈 Description-level Price &amp; Volume Elasticity</h3>
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                    <span style="font-size:10px;color:var(--text-dim);">Cost per unit stable · target margin ${targetMargin.toFixed(3)}% · volume change ${(volumeChangePct*100).toFixed(2)}% · ${currentCurrency} · ${subNote}</span>
+                    <button class="btn-ghost" onclick="exportWhatIfTable()" title="Export table as Excel">⬇ Export</button>
+                    <button class="card-focus-btn" style="position:static;opacity:1;width:auto;height:auto;padding:4px 9px;font-size:11px;" onclick="focusCard(this)" title="Fullscreen">⛶</button>
+                </div>
+            </div>
+            <div id="whatIfTableWrap" style="max-height:420px;overflow-y:auto;border:1px solid var(--border-light);border-radius:6px;">
+            <table class="mini-table cogs-table" style="width:100%;">
+                <thead><tr>
+                    <th>Brand</th>
+                    <th>Description</th>
+                    <th style="text-align:right">Volume</th>
+                    <th style="text-align:right">Est. Volume</th>
+                    <th style="text-align:right">Avg Price</th>
+                    <th style="text-align:right">Est. Avg Price</th>
+                </tr></thead>
+                <tbody>`;
+
+    shown.forEach(o => {
+        const dCls  = o.deltaPrice > 0 ? 'delta-up' : (o.deltaPrice < 0 ? 'delta-dn' : '');
+        const arrow = o.deltaPrice > 0 ? '▲' : o.deltaPrice < 0 ? '▼' : '–';
+        const lockTag = o.locked ? '<span class="lock-icon" title="Locked — no price/volume move">🔒</span>' : '';
+        html += `<tr title="Revenue: ${fmt(o.rev)} ${currentCurrency} · COGS/unit: ${fmt(o.cogsPerUnit)} · Est. Volume: ${fmtI(o.estVolume)}${o.locked?' · LOCKED':''}">
+            <td style="color:var(--text-muted);font-weight:400;">${escapeHtml(o.brand || '—')}</td>
+            <td>${lockTag}${escapeHtml(o.key)}</td>
+            <td class="num-cell">${fmtI(o.vol)}</td>
+            <td class="num-cell">${fmtI(o.estVolume)}</td>
+            <td class="num-cell">${fmt(o.avgPrice)}</td>
+            <td class="num-cell ${dCls}">${fmt(o.estAvgPrice)} <small style="font-size:9px;">${arrow}${fmt(Math.abs(o.deltaPrice))}</small></td>
+        </tr>`;
+    });
+
+    html += `</tbody></table></div>`;
+    if(mapped.length > CAP){
+        html += `<div style="font-size:10px;color:var(--text-dim);padding:4px 0;">Showing first ${CAP} of ${mapped.length} description rows</div>`;
+    }
+    html += `</div>`;
+    return html;
+}
+
+function exportWhatIfTable(){
+    if(!whatIfTableData.rows.length){ showToast('No table data to export'); return; }
+    const ws = XLSX.utils.aoa_to_sheet([whatIfTableData.headers, ...whatIfTableData.rows]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'WhatIf');
+    XLSX.writeFile(wb, `${whatIfTableData.title}_${currentCurrency}.xlsx`);
+    showToast('Exported: ' + whatIfTableData.title);
+}
+
+function renderWhatIfTab(){
+    renderWhatIf();
+}
+
+function renderWhatIf(){
+    const out = document.getElementById('whatIfResult');
+    if(!out) return;
+    if(!measureCol){
+        out.innerHTML = '<p style="color:var(--text-dim);">No measure column detected.</p>';
+        return;
+    }
+
+    renderWhatIfCombos(lastVisible);
+
+    const scopeRows    = whatIfScopeRows(lastVisible);
+    const scopeBrands  = buildBrandAgg(scopeRows);
+    const globalBrands = buildBrandAgg(lastVisible);
+
+    renderWhatIfBrandCards(scopeBrands, globalBrands);
+
+    if(!scopeBrands.length){
+        out.innerHTML = '<p style="color:var(--text-dim);">No data in the current scope.</p>';
+        return;
+    }
+
+    const selRev   = scopeBrands.reduce((s,o)=>s+o.rev, 0);
+    const selPrf   = scopeBrands.reduce((s,o)=>s+o.prf, 0);
+    const selVol   = scopeBrands.reduce((s,o)=>s+o.vol, 0);
+    const selCogs  = selRev - selPrf;
+    const curMargin = selRev > 0 ? selPrf / selRev * 100 : 0;
+
+    const slider = document.getElementById('whatIfMargin');
+    const numInput = document.getElementById('whatIfMarginInput');
+    if(!whatIfTargetUserSet){
+        const clamped = Math.max(parseFloat(slider.min), Math.min(parseFloat(slider.max), curMargin));
+        slider.value = clamped;
+        if(numInput) numInput.value = clamped.toFixed(3);
+    }
+    const target = parseFloat(slider.value);
+    document.getElementById('whatIfVal').textContent = target.toFixed(3) + '%';
+    document.getElementById('whatIfCurrLabel').textContent = `(${currentCurrency})`;
+
+    let newRev;
+    let targetProfit;
+    let volumeChangePct = 0;
+
+    if(whatIfMode === 'elastic'){
+        const elasticity = parseFloat(document.getElementById('whatIfElasticity').value);
+        document.getElementById('whatIfElasticVal').textContent = elasticity.toFixed(1) + '%';
+        const marginDelta = curMargin - target;
+        volumeChangePct = (elasticity / 100) * marginDelta;
+        newRev = (1 + volumeChangePct) * selCogs / (1 - target / 100);
+        targetProfit = newRev * target / 100;
+    } else {
+        newRev = selRev;
+        targetProfit = selRev * target / 100;
+    }
+
+    const delta = targetProfit - selPrf;
+
+    const globalRev  = globalBrands.reduce((s,o)=>s+o.rev, 0);
+    const globalPrf  = globalBrands.reduce((s,o)=>s+o.prf, 0);
+    const globalPrfPct = globalRev > 0 ? globalPrf / globalRev * 100 : 0;
+    const newGlobalPrf = globalPrf + delta;
+    const newGlobalRev = globalRev + (newRev - selRev);
+    const newGlobalPrfPct = newGlobalRev > 0 ? newGlobalPrf / newGlobalRev * 100 : 0;
+
+    const deltaClass = delta >= 0 ? 'delta-up' : 'delta-dn';
+    const arrow = delta >= 0 ? '▲' : '▼';
+    const pctDeltaClass = (newGlobalPrfPct - globalPrfPct) >= 0 ? 'delta-up' : 'delta-dn';
+    const pctArrow = (newGlobalPrfPct - globalPrfPct) >= 0 ? '▲' : '▼';
+    const marginDeltaPts = target - curMargin;
+    const marginArrow = marginDeltaPts >= 0 ? '▲' : '▼';
+
+    const subLabel = whatIfSelectedSubs.length
+        ? escapeHtml(whatIfSelectedSubs.join(', '))
+        : 'All sub families';
+    const brandLabel = whatIfSelectedBrands.length
+        ? `${whatIfSelectedBrands.length} brand${whatIfSelectedBrands.length>1?'s':''}: ${escapeHtml(whatIfSelectedBrands.join(', '))}`
+        : `All brands (${scopeBrands.length})`;
+
+    const elasticBlurb = whatIfMode === 'elastic'
+        ? `<div class="whatif-row"><span class="whatif-label">Assumed volume change</span>
+             <span class="whatif-val ${volumeChangePct>=0?'delta-up':'delta-dn'}">${volumeChangePct>=0?'▲':'▼'} ${(volumeChangePct*100).toFixed(2)}%</span></div>
+           <div class="whatif-row"><span class="whatif-label">Simulated new revenue (scope)</span>
+             <span class="whatif-val">${fmt(newRev)} ${currentCurrency}</span></div>`
+        : '';
+
+    out.innerHTML = `
+        <div class="whatif-row" style="border-bottom:2px solid var(--border);padding-bottom:10px;margin-bottom:4px;">
+            <span class="whatif-label" style="font-weight:700;color:var(--text);">Sub Family scope</span>
+            <span class="whatif-val" style="font-family:inherit;font-weight:600;text-align:right;">${subLabel}</span>
+        </div>
+        <div class="whatif-row" style="border-bottom:2px solid var(--border);padding-bottom:10px;margin-bottom:4px;">
+            <span class="whatif-label" style="font-weight:700;color:var(--text);">Brand scope</span>
+            <span class="whatif-val" style="font-family:inherit;font-weight:600;text-align:right;">${brandLabel}</span>
+        </div>
+        <div class="whatif-row"><span class="whatif-label">Volume in scope</span><span class="whatif-val">${volumeCol ? fmtI(selVol) : '—'}</span></div>
+        <div class="whatif-row"><span class="whatif-label">Revenue in scope</span><span class="whatif-val">${fmt(selRev)} ${currentCurrency}</span></div>
+        <div class="whatif-row"><span class="whatif-label">COGS in scope</span><span class="whatif-val">${fmt(selCogs)} ${currentCurrency}</span></div>
+        <div class="whatif-row"><span class="whatif-label">Current Gross Profit (scope)</span><span class="whatif-val">${fmt(selPrf)} ${currentCurrency}</span></div>
+        <div class="whatif-row"><span class="whatif-label">Current Gross Profit % (scope)</span><span class="whatif-val">${curMargin.toFixed(3)}%</span></div>
+        <div class="whatif-row"><span class="whatif-label">Profit shift</span><span class="whatif-val">${marginArrow} ${Math.abs(marginDeltaPts).toFixed(3)} pts</span></div>
+        ${elasticBlurb}
+        <div class="whatif-row"><span class="whatif-label">Target Gross Profit @ ${target.toFixed(3)}%</span><span class="whatif-val">${fmt(targetProfit)} ${currentCurrency}</span></div>
+        <div class="whatif-row" style="border-top:2px solid var(--border);padding-top:10px;margin-top:4px;">
+            <span class="whatif-label"><b>Δ Gross Profit impact (scope)</b></span>
+            <span class="whatif-val ${deltaClass}" style="font-size:15px;">${arrow} ${fmt(Math.abs(delta))} ${currentCurrency}</span>
+        </div>
+        <div class="whatif-row" style="border-top:2px solid var(--border);padding-top:10px;margin-top:4px;">
+            <span class="whatif-label" style="font-weight:700;">Global Total Gross Profit</span>
+            <span class="whatif-val">
+                <span style="color:var(--text-muted);font-weight:600;">From</span>
+                <span style="color:var(--text);margin-left:2px;">${fmt(globalPrf)}</span>
+                <span style="color:var(--text-dim);margin:0 6px;">→</span>
+                <span style="color:var(--text-muted);font-weight:600;">To</span>
+                <span class="${deltaClass}" style="margin-left:2px;">${arrow} ${fmt(newGlobalPrf)}</span>
+                <span style="color:var(--text-muted);font-weight:400;font-size:11px;margin-left:3px;">${currentCurrency}</span>
+            </span>
+        </div>
+        <div class="whatif-row">
+            <span class="whatif-label" style="font-weight:700;">Global Total Gross Profit %</span>
+            <span class="whatif-val">
+                <span style="color:var(--text-muted);font-weight:600;">From</span>
+                <span style="color:var(--text);margin-left:2px;">${globalPrfPct.toFixed(3)}%</span>
+                <span style="color:var(--text-dim);margin:0 6px;">→</span>
+                <span style="color:var(--text-muted);font-weight:600;">To</span>
+                <span class="${pctDeltaClass}" style="margin-left:2px;">${pctArrow} ${newGlobalPrfPct.toFixed(3)}%</span>
+            </span>
+        </div>
+    ` + (whatIfMode === 'elastic'
+            ? buildElasticityTableHtml(scopeRows, target, volumeChangePct)
+            : buildCogsTableHtml(scopeRows, target));
+}
+
+/* =====================================================================
+   EXPORT (Data Explorer)
+===================================================================== */
+function exportFiltered(){
+    const exportHeaders=HEADERS.map((h,i)=>{
+        if(COLS[i].type==='num'&&currentCurrency!=='XAF'&&!isExcludedFromConversion(h))return`${h} (${currentCurrency})`;
+        return h;
+    });
+    const rows=ROWS.filter(r=>r.visible).map(r=>r.rowData.map((v,i)=>{
+        if(v instanceof Date)return v.toISOString().slice(0,10);
+        if(COLS[i].type==='num'&&v!==''&&v!==null&&v!==undefined)return convertVal(v,i);
+        return v;
+    }));
+    if(!rows.length)return alert('No data to export');
+    const ws=XLSX.utils.aoa_to_sheet([exportHeaders,...rows]);
+    const wb2=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb2,ws,'Revenue');
+    XLSX.writeFile(wb2,`Categorizing_Revenue_Export_${currentCurrency}.xlsx`);
+}
+
+/* =====================================================================
+   SAVED VIEWS
+===================================================================== */
+function captureState(){
+    return {
+        tab: currentTabName,
+        currency: currentCurrency,
+        cf: crossFilter.filters,
+        colFilters,
+        dateFrom: document.getElementById('dateFrom') ? document.getElementById('dateFrom').value : '',
+        dateTo: document.getElementById('dateTo') ? document.getElementById('dateTo').value : '',
+        search: document.getElementById('globalSearch').value,
+        brandView,
+        forecast: document.getElementById('forecastToggle') ? document.getElementById('forecastToggle').checked : false
+    };
+}
+function applyState(state){
+    if(!state) return;
+    try{
+        if(state.currency && RATES[state.currency]){
+            currentCurrency = state.currency;
+            document.getElementById('globalCurrencySelect').value = state.currency;
+            const lbl = document.getElementById('kpiCurrencyLabel');
+            if(lbl) lbl.textContent = `(${state.currency})`;
+        }
+        if(state.colFilters) colFilters = state.colFilters;
+        if(state.search) document.getElementById('globalSearch').value = state.search;
+        if(state.dateFrom || state.dateTo){
+            if(document.getElementById('dateFrom')) document.getElementById('dateFrom').value = state.dateFrom || '';
+            if(document.getElementById('dateTo')) document.getElementById('dateTo').value = state.dateTo || '';
+            dateRange.from = state.dateFrom ? new Date(state.dateFrom + 'T00:00:00') : null;
+            dateRange.to = state.dateTo ? new Date(state.dateTo + 'T23:59:59') : null;
+        }
+        if(state.cf) crossFilter = { active: Object.keys(state.cf).length > 0, filters: state.cf };
+        if(state.brandView) brandView = state.brandView;
+        if(document.getElementById('forecastToggle')) document.getElementById('forecastToggle').checked = !!state.forecast;
+
+        ['all','top5','bot5'].forEach(k => {
+            const btn = document.getElementById('btn' + k.charAt(0).toUpperCase() + k.slice(1));
+            if(btn) btn.classList.toggle('active', k === brandView);
+        });
+
+        if(tableInitialized) buildTable();
+        updateCrossFilterBar();
+        applyFilters();
+        if(state.tab) switchTabByName(state.tab);
+    }catch(e){ console.error('Failed to apply state', e); }
+}
+
+function getSavedViews(){
+    try{ return JSON.parse(localStorage.getItem(VIEWS_KEY) || '[]'); }
+    catch(e){ return []; }
+}
+function setSavedViews(v){
+    try{ localStorage.setItem(VIEWS_KEY, JSON.stringify(v)); }catch(e){}
+}
+function saveCurrentView(){
+    const name = prompt('Name this view:');
+    if(!name) return;
+    const views = getSavedViews();
+    views.push({name, state: captureState(), ts: Date.now()});
+    setSavedViews(views);
+    renderViewsMenu();
+    showToast('Saved view: ' + name);
+}
+function applySavedView(i){
+    const views = getSavedViews();
+    if(!views[i]) return;
+    applyState(views[i].state);
+    closeViewsMenu();
+    showToast('Loaded view: ' + views[i].name);
+}
+function deleteSavedView(i, evt){
+    if(evt) evt.stopPropagation();
+    const views = getSavedViews();
+    const removed = views.splice(i, 1);
+    setSavedViews(views);
+    renderViewsMenu();
+    if(removed[0]) showToast('Deleted: ' + removed[0].name);
+}
+function renderViewsMenu(){
+    const menu = document.getElementById('viewsMenu');
+    if(!menu) return;
+    const views = getSavedViews();
+    let html = '';
+    if(!views.length){
+        html += '<div class="empty-note">No saved views yet</div>';
+    } else {
+        views.forEach((v, i) => {
+            html += `<div class="view-item" tabindex="0" onclick="applySavedView(${i})">
+                <span class="view-name" title="${escapeHtml(v.name)}">${escapeHtml(v.name)}</span>
+                <button class="view-del" title="Delete" onclick="deleteSavedView(${i},event)">🗑</button>
+            </div>`;
+        });
+    }
+    html += '<div class="menu-divider"></div>';
+    html += '<div class="menu-action" onclick="saveCurrentView(); closeViewsMenu();">＋ Save current view</div>';
+    menu.innerHTML = html;
+}
+function toggleViewsMenu(evt){
+    if(evt) evt.stopPropagation();
+    const menu = document.getElementById('viewsMenu');
+    menu.classList.toggle('hidden');
+    if(!menu.classList.contains('hidden')) renderViewsMenu();
+}
+function closeViewsMenu(){
+    const menu = document.getElementById('viewsMenu');
+    if(menu) menu.classList.add('hidden');
+}
+document.addEventListener('click', e => {
+    if(!e.target.closest('.views-dropdown')) closeViewsMenu();
+});
+
+/* =====================================================================
+   INIT
+===================================================================== */
+document.getElementById('globalSearch').addEventListener('input',applyFilters);
+</script>
+</body>
+</html>
